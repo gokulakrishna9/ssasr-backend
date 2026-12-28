@@ -1,0 +1,94 @@
+# Defaults for every profile. Anything environment-specific comes from an environment variable;
+# a variable without a default here must be set, or the application does not start.
+
+spring:
+  application:
+    name: ssasr-backend
+  autoconfigure:
+    exclude:
+      # Login is our own endpoint (auth package). No generated user, no HTTP Basic.
+      - org.springframework.boot.security.autoconfigure.ReactiveUserDetailsServiceAutoConfiguration
+  codec:
+    # JSON request bodies. A rich-text body may be 200 KB; larger bodies are answered with HTTP 413.
+    max-in-memory-size: 256KB
+  webflux:
+    multipart:
+      # Image uploads (POST /api/v1/admin/media). The service refuses files over 5 MB with a 413; these limits
+      # stop a request that is far larger before it fills the disk.
+      max-parts: 4
+      max-in-memory-size: 256KB
+      max-disk-usage-per-part: 6MB
+      max-headers-size: 8KB
+  r2dbc:
+    url: ${SSASR_DB_R2DBC_URL}
+    username: ${SSASR_DB_USER}
+    password: ${SSASR_DB_PASSWORD}
+  flyway:
+    # Flyway has no R2DBC mode; it migrates over JDBC at start-up, then the application uses R2DBC.
+    url: ${SSASR_DB_JDBC_URL}
+    user: ${SSASR_DB_USER}
+    password: ${SSASR_DB_PASSWORD}
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      # health is open; every other endpoint needs an ADMIN token (SecurityConfig).
+      exposure:
+        include: health,metrics,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-components: always
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi.json
+  swagger-ui:
+    path: /api/v1/docs
+    # Browsable page: dev profile only.
+    enabled: false
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
+ssasr:
+  jwt:
+    secret: ${SSASR_JWT_SECRET:}
+    access-ttl: 15m
+    refresh-ttl: 7d
+  image-dir: ${SSASR_IMAGE_DIR:./data/images}
+  allowed-origins: ${SSASR_ALLOWED_ORIGINS:}
+  claim-terms:
+    - diagnostic
+    - clinical
+    - commercial
+    - validated
+    - patent
+    - breakthrough
+    - revolutionary
+    - AI-powered
+    - non-invasive
+    - early detection
+    - investor return
+    - guaranteed
+  login:
+    max-failures: 5
+    lock-minutes: 15
+  seed:
+    enabled: ${SSASR_SEED:false}
+  bootstrap-admin:
+    email: ${SSASR_BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${SSASR_BOOTSTRAP_ADMIN_PASSWORD:}
+  security:
+    hsts: false
+    secure-cookies: true
+    bcrypt-strength: 12

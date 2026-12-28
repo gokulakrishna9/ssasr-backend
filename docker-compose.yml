@@ -1,0 +1,50 @@
+# Local development: MySQL 8.4 and the backend.
+#   docker compose up mysql          only the database (run the backend with `mvn spring-boot:run`)
+#   docker compose up --build        database and backend
+# Needs a .env file (copy .env.example). The database port is bound to this machine only.
+
+services:
+  mysql:
+    image: mysql:8.4
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    environment:
+      MYSQL_DATABASE: ssasr
+      MYSQL_USER: ssasr
+      MYSQL_PASSWORD: ${SSASR_DB_PASSWORD:?Set SSASR_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${SSASR_DB_ROOT_PASSWORD:?Set SSASR_DB_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  backend:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # dev profile: readable logs, browsable API docs, development JWT secret unless SSASR_JWT_SECRET is set.
+      SPRING_PROFILES_ACTIVE: dev
+      SSASR_DB_R2DBC_URL: r2dbc:mysql://mysql:3306/ssasr?sslMode=disabled&allowPublicKeyRetrieval=true
+      SSASR_DB_JDBC_URL: jdbc:mysql://mysql:3306/ssasr?allowPublicKeyRetrieval=true&useSSL=false
+      SSASR_DB_USER: ssasr
+      SSASR_DB_PASSWORD: ${SSASR_DB_PASSWORD}
+      SSASR_IMAGE_DIR: /data/images
+      SSASR_JWT_SECRET: ${SSASR_JWT_SECRET:-development-only-secret-not-for-production-0123456789}
+      SSASR_BOOTSTRAP_ADMIN_EMAIL: ${SSASR_BOOTSTRAP_ADMIN_EMAIL:-}
+      SSASR_BOOTSTRAP_ADMIN_PASSWORD: ${SSASR_BOOTSTRAP_ADMIN_PASSWORD:-}
+      SSASR_SEED: ${SSASR_SEED:-false}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - images:/data/images
+
+volumes:
+  mysql-data:
+  images:

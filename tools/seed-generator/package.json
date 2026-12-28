@@ -1,0 +1,15 @@
+{
+  "name": "ssasr-seed-generator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Renders every route of ssasr-unified in Chrome and writes the CMS seed (pages.json, media.json, images, seed-report.md).",
+  "scripts": {
+    "generate": "tsx generate.mjs",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "tsx": "^4.20.0"
+  }
+}

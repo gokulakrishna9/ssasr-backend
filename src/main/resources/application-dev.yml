@@ -1,0 +1,28 @@
+# Local development (the default when running with docker compose or `mvn spring-boot:run -Dspring-boot.run.profiles=dev`).
+# The values below are for a database on your own machine. They are not secrets and must not be used elsewhere.
+
+spring:
+  r2dbc:
+    url: ${SSASR_DB_R2DBC_URL:r2dbc:mysql://localhost:3306/ssasr?sslMode=disabled&allowPublicKeyRetrieval=true}
+    username: ${SSASR_DB_USER:ssasr}
+  flyway:
+    url: ${SSASR_DB_JDBC_URL:jdbc:mysql://localhost:3306/ssasr?allowPublicKeyRetrieval=true&useSSL=false}
+    user: ${SSASR_DB_USER:ssasr}
+
+springdoc:
+  swagger-ui:
+    enabled: true
+
+logging:
+  level:
+    com.ssasr: DEBUG
+
+ssasr:
+  jwt:
+    # A secret that starts with "development-only" is refused by the prod profile (ProdSettingsGuard).
+    secret: ${SSASR_JWT_SECRET:development-only-secret-not-for-production-0123456789}
+  security:
+    # Plain http on localhost: a Secure cookie would not be sent.
+    secure-cookies: false
+  # The Vite dev server and preview of ssasr-unified.
+  allowed-origins: ${SSASR_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}

@@ -1,0 +1,23 @@
+# Production. ProdSettingsGuard stops the start-up when the JWT secret is missing, shorter than 32 bytes,
+# or a development default, and when SSASR_ALLOWED_ORIGINS holds a wildcard.
+
+logging:
+  structured:
+    format:
+      # One JSON object per line on standard output (Boot structured logging; it includes the MDC, so requestId is there).
+      console: ecs
+
+springdoc:
+  swagger-ui:
+    enabled: false
+
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+ssasr:
+  security:
+    # nginx terminates TLS in front of the backend.
+    hsts: true

@@ -1,0 +1,349 @@
+# Implementation Plan: SSASR Content Management Backend
+
+## Overview
+
+Build `ssasr-backend` (Java 21, Spring Boot 4.2 WebFlux, MySQL 8.4), the `/admin` area and the public CMS integration in `ssasr-unified`, and the seed that loads today's site text into the database. Order of work: checks and project set-up, database, authentication, rich-text rules, media, the page, tab and section API, the public API, then a backend checkpoint. After that: the seed, the public frontend, the admin frontend, deployment, and final checks.
+
+Requirement numbers refer to `requirements.md`. Design section names refer to `design.md`.
+
+Conventions for every task:
+- Do not commit or push unless the owner asks. When asked, make one commit per top-level task.
+- Backend code lives in `paid_projects/ssasr-backend`. Frontend code lives in `paid_projects/ssasr/ssasr-unified`. Do not change anything else under `ssasr`, and do not edit the existing specs there.
+- Backend commands run from `ssasr-backend`: `mvn verify`, `mvn spring-boot:run`, `docker compose up`. If Maven or `npm install` fails on certificates (corporate proxy), use the system certificate store (`$env:NODE_OPTIONS="--use-system-ca"` for npm, `-Djavax.net.ssl.trustStoreType=Windows-ROOT` for Maven), and never disable certificate checks.
+- Frontend checks after each frontend task: `npx tsc --noEmit` and `npm test`. After a task that changes visible pages: `npm run build` and `npm run layout:check`.
+- Property tests use jqwik (backend) or fast-check (frontend), at least 100 tries, each with a comment `// Feature: ssasr-backend, Property N: <title>`.
+- Never log or print passwords, tokens or Rich_Text bodies. Secrets come from environment variables only.
+- Text in the seed is reproduced as rendered. Never reword it. Items marked "verify" in the data (for example ORCID values) and the open decisions in `ssasr-unified/.kiro/steering/open-decisions.md` are not changed by any task here.
+- Existing `ssasr-unified` tests that fail only because a page now reads the CMS are updated in place so that they still assert the same behaviour with the fallback. These updates are not optional.
+
+## Tasks
+
+- [ ] 1. Resolve the open technical checks (design, "Open Technical Checks")
+  - [x] 1.1 Check `mui-tiptap` against MUI 5.18 and React 18
+    - In a scratch branch of `ssasr-unified` (not committed), install `@tiptap/react`, `@tiptap/starter-kit` and `mui-tiptap` and render an editor inside the existing theme
+    - Record the working versions, or the decision to build the toolbar from MUI components, in a short note at the end of `design.md`
+    - _Requirements: 9.5_
+  - [x] 1.2 Check the R2DBC MySQL driver
+    - In a scratch Maven project, connect `io.asyncer:r2dbc-mysql` (the version Spring Boot manages) to a Testcontainers MySQL 8.4, read and write a `MEDIUMTEXT` value of 200 KB and a `DATETIME(3)` value in UTC
+    - Record the result and the driver version in the design note
+    - _Requirements: 1.2, 2.1_
+  - [x] 1.3 Check `@dnd-kit` inside MUI `Accordion` with keyboard use
+    - If it does not work, record that up and down buttons are the only reordering control
+    - _Requirements: 9.4, 9.12_
+  - [x] 1.4 Pilot the seed generator classification on five pages
+    - Done after task 10.1 has a first version. Pages: About, History, Research Areas, Equipment, Contact. Record the accuracy and fix `code-driven.json` before the full run
+    - _Requirements: 3.3, 3.8_
+
+- [x] 2. Set up the backend project
+  - [x] 2.1 Create the Maven project in `paid_projects/ssasr-backend`
+    - `pom.xml` with Java 21 and the Spring Boot 4.2.x parent (4.2.1 checked in task 1). Starters: `spring-boot-starter-webflux`, `-validation`, `-security`, `-security-oauth2-resource-server`, `-actuator`, `-data-r2dbc`, `-flyway`. Libraries: `io.asyncer:r2dbc-mysql` (version managed by Boot, 1.4.3 at 4.2.1), `org.flywaydb:flyway-mysql`, `com.mysql:mysql-connector-j` (for Flyway), `springdoc-openapi-starter-webflux-api` 3.3.x (not managed by Boot, so pin it). JSON logs need no extra library (Boot structured logging). Check that `io.micrometer:context-propagation` arrives with Boot's Micrometer support, and add it if not
+    - Test dependencies: `spring-boot-starter-test`, `-webflux-test`, `-security-test`, `reactor-test`, `testcontainers-mysql` and `testcontainers-junit-jupiter` (Testcontainers 2, managed by Boot), `mysql-connector-j` on the test classpath (needed by `MySQLContainer`), `net.jqwik:jqwik` 1.10.2 (works with the JUnit 6 that Boot 4 uses). Configure Mockito as a Java agent in the Surefire `argLine` so the JDK does not warn about self-attaching
+    - JaCoCo with a 80% line coverage rule on the `page`, `auth` and `richtext` packages (the rule is switched on in task 15.1)
+    - Package layout from the design: `common`, `auth`, `page`, `richtext`, `media`, `audit`, `seed`
+    - _Requirements: 1.1, 1.2, 1.3, 1.6, 12.5_
+  - [x] 2.2 Add configuration and profiles
+    - `SsasrProperties` (`@ConfigurationProperties("ssasr")`): `jwt.secret`, `jwt.accessTtl`, `jwt.refreshTtl`, `imageDir`, `allowedOrigins`, `claimTerms`, `login.maxFailures`, `login.lockMinutes`, `seed.enabled`, `bootstrapAdmin.email`, `bootstrapAdmin.password`
+    - `application.yml` (defaults), `application-dev.yml` (browsable API docs on, development secret), `application-prod.yml` (JSON logs through Boot structured logging, `logging.structured.format.console=ecs`; docs off; HSTS)
+    - Fail start-up in `prod` when the JWT secret is shorter than 32 bytes or equals the development default
+    - Read every environment-specific value from environment variables; commit no secret
+    - _Requirements: 1.4, 11.4, 11.7_
+  - [x] 2.3 Add the web basics in `common`
+    - Correlation-ID `WebFilter` (accept `X-Request-Id` matching `[A-Za-z0-9-]{8,64}`, else generate), Reactor context, MDC propagation via `Hooks.enableAutomaticContextPropagation()`, response header
+    - `@RestControllerAdvice` that returns `ProblemDetail`: 400 with per-field `errors`, 401, 403, 404, 409 (state, optimistic lock, `DuplicateKeyException`; a failed `CHECK` surfaces as `DataAccessResourceFailureException` and must map to 500, not 409), 413, 429 with `Retry-After`, and 500 with the correlation ID only
+    - Security headers (`nosniff`, `no-store` on `/auth/**` and `/admin/**`, HSTS in `prod`), CORS from `allowedOrigins` (no wildcard in `prod`)
+    - Paging helpers (`page`, `size` default 20 and maximum 100, `totalElements`, `items`) and a UTC `Clock` bean
+    - Request logger that records method, path, status and duration, never bodies; mask emails in logs
+    - _Requirements: 2.1, 2.2, 6.9, 11.1, 11.3, 11.5, 11.6_
+  - [x] 2.4 Add `docker-compose.yml`, `Dockerfile` and `.dockerignore`
+    - Compose: `mysql:8.4` with a volume and health check, `backend` that waits for a healthy database, an image volume at `/data/images`
+    - Dockerfile: multi-stage (`maven:3.9-eclipse-temurin-21`, then `eclipse-temurin:21-jre`), non-root user, port 8080, health check on `/actuator/health`
+    - _Requirements: 1.5, 11.9_
+  - [x] 2.5 Add the Kiro steering and README
+    - `.kiro/steering/project-structure.md` (always included): stack, package layout, commands, conventions, and the content rules (claim list, copyright flag, no HTML)
+    - `README.md`: set-up steps, every environment variable with meaning and default, how to create the first Admin, the backup rule (database and image directory together)
+    - _Requirements: 11.11, 13.1, 13.2_
+  - [x]* 2.6 Write tests for the web basics
+    - Correlation ID kept, generated and rejected when malformed; each `ProblemDetail` shape; no stack trace or SQL in a 500; CORS rejects an unknown origin; `prod` start-up fails with a weak secret
+    - _Requirements: 2.2, 11.1, 11.4, 11.6, 12.2_
+
+- [x] 3. Database schema and data access
+  - [x] 3.1 Write the Flyway migrations
+    - `V1__users.sql` (`app_user`, `refresh_token`), `V2__pages.sql` (`page`, `page_tab`, `page_section`), `V3__media.sql` (`media`, `section_media`), `V4__audit.sql` (`audit_log`), exactly as in the design schema
+    - InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`, `DATETIME(3)`, `CHECK (JSON_VALID(body))`
+    - Flyway runs over JDBC at start-up; the application stops if migration fails
+    - _Requirements: 2.1, 2.2, 2.3, 2.4_
+  - [x] 3.2 Add entities and repositories
+    - Spring Data R2DBC entities with `@Version` on `Page`, `PageTab`, `PageSection` and `Media`; repositories with the queries the services need (paged admin list with filters, tab and section ordering, `section_media` by section and by media, public page by path)
+    - Enum converters for `site`, `kind`, `state`, `role`, `placement`
+    - _Requirements: 2.2, 6.6_
+  - [x] 3.3 Add a shared MySQL Testcontainers base class for integration tests
+    - One container per test run, schema created by Flyway, a cleanup helper between tests
+    - _Requirements: 12.2_
+  - [x]* 3.4 Write the migration tests
+    - Flyway migrates an empty database to the current schema; foreign keys cascade (page to tabs to sections); unique keys reject a duplicate email, page path and tab slug within a page; `CHECK (JSON_VALID)` rejects invalid JSON
+    - _Requirements: 2.3, 2.5, 12.3_
+
+- [x] 4. Authentication and users
+  - [x] 4.1 Implement tokens and password handling
+    - `JwtService`: HS256 access token (15 minutes; claims `sub`, `role`, `jti`, and `pwd_change` while a password change is required), `ReactiveJwtDecoder` bean (`NimbusReactiveJwtDecoder.withSecretKey`), tokens signed with Nimbus `MACSigner`, roles read from the `role` claim with prefix `ROLE_` and `@EnableReactiveMethodSecurity`
+    - Passwords: BCrypt strength 12, run on `Schedulers.boundedElastic()`; minimum length 12
+    - `RefreshTokenService`: 32 random bytes, only the SHA-256 stored, rotation on every refresh, reuse of a revoked token revokes all tokens of that user
+    - _Requirements: 4.1, 4.4_
+  - [x] 4.2 Implement the auth endpoints
+    - `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/change-password`
+    - Refresh cookie: `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age` 7 days (`Secure` is switched off only in the `dev` profile)
+    - Same 401 message for a wrong email and a wrong password, with a dummy hash for an unknown email so timing is alike
+    - Lock an email for 15 minutes after 5 consecutive failures (HTTP 429 with `Retry-After`); reset the count on success
+    - While `must_change_password` is true, a filter allows only change-password and logout
+    - _Requirements: 4.1, 4.2, 4.3, 4.8_
+  - [x] 4.3 Implement security rules and roles
+    - `SecurityWebFilterChain`: open paths (`/auth/**`, `GET /pages`, `/navigation`, `/media/**`, `/actuator/health`), `/admin/**` needs a JWT (401 otherwise), method security with `hasRole('ADMIN')` for deletes, copyright clearing and `/admin/users/**` (403 otherwise)
+    - Actuator: `health` open, every other endpoint ADMIN only
+    - _Requirements: 4.5, 4.6, 11.8_
+  - [x] 4.4 Implement user management and the bootstrap Admin
+    - `GET/POST /admin/users`, `PATCH /admin/users/{id}` (role, deactivate, reset password; the one-time password is returned once)
+    - `BootstrapAdmin`: when `app_user` is empty and both variables are set, create the ADMIN with `must_change_password=true`; otherwise create nothing and log a warning
+    - _Requirements: 4.7, 4.8_
+  - [x] 4.5 Implement the audit service
+    - `AuditService.record(userId, action, entityType, entityId, detail)`, called for login, failed login, user changes, and every create, update, publish, archive and delete of a Page, Tab, Section or Media; `detail` never holds passwords, tokens or bodies
+    - _Requirements: 4.9_
+  - [x]* 4.6 Write the authentication tests
+    - Login success and failure (same message), lock after 5 failures and unlock after the period, refresh rotation, reuse detection, logout, expired token, forced password change, EDITOR cannot call ADMIN endpoints (403), no token gives 401, bootstrap with and without the variables
+    - _Requirements: 4.1 to 4.9, 12.2, 12.3_
+  - [x]* 4.7 Write property test: refresh tokens work once
+    - **Property 1: A refresh token is accepted at most once, and reuse revokes the user's tokens**
+    - **Validates: Requirements 4.1**
+
+- [x] 5. Rich-text rules
+  - [x] 5.1 Implement `RichTextSchema`
+    - The single allow-list from the design: node types with allowed attributes and content, marks `bold`, `italic`, `underline`, `link`; heading levels 3 and 4; table spans 1 to 20
+    - _Requirements: 7.2, 7.7_
+  - [x] 5.2 Implement `RichTextValidator`
+    - Walk the Jackson 3 tree (`tools.jackson.databind.JsonNode`; note `asString()` and not `asText()`) once and check: size (200 KB), depth (12), node count (20,000), unknown node, mark or attribute, content rules, link addresses (`https`, `http`, `mailto`, `tel`, or a path with one leading `/`; reject `javascript:`, `data:`, `//host`, control characters), and `image` nodes that carry only `mediaId` and refer to an existing Media (existing IDs passed in as a set, so the validator needs no database)
+    - Return the JSON path of the first failure; re-serialise the validated tree as the stored body
+    - Map a failure to HTTP 400 with the path in the Problem_Response
+    - _Requirements: 7.1 to 7.6_
+  - [x] 5.3 Implement `TextExtractor` and `ClaimScanner`
+    - Join the text nodes of a document; scan title, headings and text for each Claim_List term (case-insensitive, whole words, terms from configuration) and return `warnings: [{term, field, sectionId}]`
+    - _Requirements: 6.8_
+  - [x] 5.4 Implement `PublicBodyAssembler`
+    - Load the Media of all `mediaId` values in one query; for a cleared image replace the attributes with `{src: "/api/v1/media/{id}", alt, caption, credit, width, height}`; remove the node when the Media is not cleared or missing
+    - _Requirements: 5.6, 8.4_
+  - [x]* 5.5 Write the rich-text unit tests
+    - Each allowed node and mark; each rejected node, mark, attribute and link scheme; each limit; first-failure path; claim terms (case, word boundaries, none in an image alt); assembler with cleared, uncleared and missing images
+    - _Requirements: 12.1_
+  - [x]* 5.6 Write property test: valid documents are accepted
+    - **Property 2: Any document built from the allowed vocabulary is accepted, and its stored form parses back to an equal tree**
+    - **Validates: Requirements 7.1, 7.2**
+  - [x]* 5.7 Write property test: any disallowed element is rejected
+    - **Property 3: Adding any disallowed node, mark, attribute or link scheme anywhere in a valid document makes validation fail with the path of that element**
+    - **Validates: Requirements 7.2 to 7.5**
+  - [x]* 5.8 Write property test: validation never fails unexpectedly
+    - **Property 4: For arbitrary JSON input the validator returns a result and never throws or returns HTTP 500**
+    - **Validates: Requirements 7.5, 12.1**
+  - [x]* 5.9 Write property test: public bodies hide uncleared images
+    - **Property 5: A public body never contains an image node whose Media is uncleared or missing, and keeps every cleared one**
+    - **Validates: Requirements 5.6**
+
+- [x] 6. Media
+  - [x] 6.1 Implement `ImageSniffer` and header readers
+    - Detect JPEG, PNG, GIF and WebP from the first bytes (ignore the declared type and file name); read width and height from the header of each format; reject unreadable dimensions
+    - _Requirements: 8.1_
+  - [x] 6.2 Implement `MediaStorage` and `LocalDiskMediaStorage`
+    - Interface `save`, `open`, `delete`; resolve names against `SSASR_IMAGE_DIR`, check the resolved path starts with the root; non-blocking writes; generated name of 32 random hex characters plus the matching extension
+    - _Requirements: 8.1, 8.2_
+  - [x] 6.3 Implement the media endpoints
+    - `POST /admin/media` (multipart, 5 MB limit enforced while streaming, `copyright_cleared=false`), `GET /admin/media` (paged), `GET /admin/media/{id}/file`, `PUT /admin/media/{id}`, `PUT /admin/media/{id}/copyright` (ADMIN, audited, touches `page.updated_at` of every page that uses it), `DELETE /admin/media/{id}` (ADMIN; 409 when used)
+    - Public `GET /media/{id}`: 404 unless cleared; `Content-Type`, `nosniff`, `inline`, `ETag`, `Cache-Control: public, max-age=86400`
+    - _Requirements: 8.1 to 8.6_
+  - [x]* 6.4 Write the media tests
+    - Each format accepted; a renamed text file, an oversized file and a truncated file rejected; a client-supplied name never reaches the path; uncleared image gives 404 publicly and 200 to an Editor; clearing needs ADMIN and is audited; delete refused while used
+    - _Requirements: 12.2, 12.3_
+
+- [x] 7. Pages, tabs and sections (admin API)
+  - [x] 7.1 Implement `PageStateMachine` and path rules
+    - Transitions: DRAFT to PUBLISHED, PUBLISHED to DRAFT or ARCHIVED, ARCHIVED to DRAFT; anything else raises an error that maps to 409
+    - Path validation: lower-case letters, digits, hyphens, segments separated by `/`, at most 200 characters; tab slug validation
+    - _Requirements: 6.3, 6.5_
+  - [x] 7.2 Implement `PageService` and `AdminPageController`
+    - `GET /admin/pages` (filters site, state, kind, `q`; paged), `GET /admin/pages/{id}` (all Tabs and Sections), `POST /admin/pages` (creates the first Tab `main` in the same transaction), `PUT /admin/pages/{id}`, `POST .../publish|unpublish|archive|restore`, `DELETE /admin/pages/{id}` (ADMIN)
+    - Refuse to archive or delete a Page with a Published child (409); refuse to publish a CONTENT Page whose images lack `alt_text` (400 with Media IDs); `publish` takes `acknowledgeClaims` and returns `warnings`
+    - GROUP and LINK pages: no Tabs or Sections; LINK keeps a placeholder path `/_link/<id>` and a `link_target`
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.8, 8.3_
+  - [x] 7.3 Implement Tabs
+    - `POST /admin/pages/{id}/tabs`, `PUT /admin/tabs/{id}`, `PUT /admin/pages/{id}/tabs/order`, `DELETE /admin/tabs/{id}` (ADMIN; 409 for the last Tab); at most 10 Tabs per Page; renaming or hiding touches `page.updated_at`
+    - _Requirements: 6.1, 6.2, 6.6, 6.7_
+  - [x] 7.4 Implement Sections
+    - `POST /admin/tabs/{id}/sections`, `PUT /admin/sections/{id}`, `PUT /admin/tabs/{id}/sections/order`, `DELETE /admin/sections/{id}` (ADMIN); at most 50 Sections per Tab
+    - Each write in one transaction: validate the body, update the Section, rewrite its `section_media` rows, touch `page.updated_at`, write the audit row; return `warnings`
+    - Reordering takes the full list of IDs for one placement, checks it equals the current set (409 otherwise) and renumbers `sort_order` 10, 20, 30, ...
+    - _Requirements: 6.1, 6.2, 6.6, 6.7, 6.8, 7.1_
+  - [x] 7.5 Apply optimistic locking to Pages, Tabs, Sections and Media
+    - Update DTOs carry `version`; compare with the loaded entity; map `OptimisticLockingFailureException` to 409 without overwriting
+    - _Requirements: 6.6_
+  - [x]* 7.6 Write the page, tab and section tests
+    - All endpoints with 200, 400, 401, 403, 404 and 409; duplicate path; stale version for Page, Tab, Section, Media; cannot delete the last Tab; cannot archive a Page with Published children; claim warnings and `acknowledgeClaims`; missing alt text blocks publishing; deleting a Page removes Tabs and Sections; EDITOR cannot delete
+    - _Requirements: 12.2, 12.3_
+  - [ ]* 7.7 Write property test: state changes
+    - **Property 6: Over any sequence of requested transitions, a Page ends in a state reachable only through the allowed transitions, and rejected requests leave it unchanged**
+    - **Validates: Requirements 6.5**
+  - [ ]* 7.8 Write property test: reordering
+    - **Property 7: A successful reorder yields a permutation of the same IDs with strictly increasing `sort_order`, and a list that is not the current set is rejected**
+    - **Validates: Requirements 6.1**
+  - [ ]* 7.9 Write property test: path validation
+    - **Property 8: A path is accepted exactly when it matches the allowed pattern and length**
+    - **Validates: Requirements 6.3**
+
+- [x] 8. Public API
+  - [x] 8.1 Implement `GET /pages?path=`
+    - Return the Published CONTENT Page with its visible Tabs in order, each with `slug`, `title`, `hasCodeContent` and its visible Sections in order (TOP before BOTTOM); leave out a Tab that has no visible Section and no code content; run bodies through `PublicBodyAssembler`
+    - GROUP returns `kind=GROUP` and `redirectTo` (first Published child) or 404; LINK, DRAFT, ARCHIVED and unknown paths return 404 with no hint which
+    - Never include `updated_by`, `version`, audit data, hidden Tabs or Sections
+    - _Requirements: 5.1, 5.3, 5.4_
+  - [x] 8.2 Implement `GET /navigation`
+    - One query for Published pages with `show_in_menu`, tree by `parent_id`, sorted by `sort_order`, nodes with `path`, `label`, `kind`, `linkTarget`; a Published child of an unpublished parent is not shown; 60-second in-memory cache cleared on any page write
+    - _Requirements: 5.2_
+  - [x] 8.3 Add ETag and cache headers
+    - Page ETag from page id and `updated_at`; navigation ETag from the count and the latest `updated_at`; `Cache-Control: public, max-age=60`; a matching `If-None-Match` returns 304 before reading Sections
+    - _Requirements: 5.5_
+  - [x]* 8.4 Write the public API tests
+    - DRAFT, ARCHIVED, hidden Tab, hidden Section and LINK are not served; GROUP redirect; uncleared image removed; ETag and 304; clearing an image changes the ETag of pages that use it; navigation order, nesting and hidden subtree
+    - _Requirements: 12.2, 12.3_
+  - [x]* 8.5 Write property test: nothing hidden is public
+    - **Property 9: For any mix of states, visibility and kinds, the public page and navigation responses contain only Published, visible, non-LINK content**
+    - **Validates: Requirements 5.1 to 5.4**
+  - [x]* 8.6 Write property test: navigation tree
+    - **Property 10: The navigation response contains each shown page once, children follow `sort_order`, and no page appears below an unpublished ancestor**
+    - **Validates: Requirements 5.2**
+
+- [x] 9. Checkpoint: backend complete
+  - Run `mvn verify` and `docker compose up`; log in as the bootstrap Admin, create a page, edit a section with an image, publish, and read it from the public API with `curl`
+  - Ensure all tests pass, ask the owner if questions arise
+
+- [ ] 10. Seed generator and seed import
+  - [x] 10.1 Build the generator in `ssasr-backend/tools/seed-generator`
+    - Node script (Playwright with the installed Chrome, as `ssasr-unified/scripts/layout-check.mjs` does); serves a build of `ssasr-unified` with `vite preview` and does not change `ssasr-unified`
+    - Read the route list and the menu from `src/data/navigation.ts` and `src/data/biophoton/navigation.ts` (loaded with `tsx`), and descriptions from `src/data/pageMeta.ts`
+    - Visit the 67 routes; cut the main content into blocks (`ContentCard` or top-level `<section>`); classify each block as text (headings, paragraphs, lists, tables, links, `strong`, `em`, `u`, `br`, images) or code-driven (form control, button, carousel, gallery, researcher card, dialog, chart, or a selector in `code-driven.json`)
+    - Convert text blocks to Rich_Text JSON that `RichTextValidator` accepts (headings: the first `h2` becomes the Section heading, deeper headings become levels 3 and 4); map images to Media entries by file path
+    - One Tab `main` per CONTENT page, `has_code_content` set when it has a code-driven block, `placement` TOP before and BOTTOM after the code-driven blocks; text between two code-driven blocks goes to BOTTOM and is reported as interleaved
+    - Build the page tree: 67 CONTENT pages, 12 GROUP pages (BioPhoton section roots), 1 LINK page (the Research item that duplicates `/current-research`, `link_target=/current-research`), parents and `sort_order` from the navigation modules
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.8_
+  - [x] 10.2 Produce the seed files and report
+    - `src/main/resources/seed/pages.json`, `seed/media.json` and `seed/media/` (alt text, caption, credit and `copyrightCleared` from the data files where present, else false), and `seed-report.md` listing for each page the Sections created, code-driven blocks left out, interleaved text and anything not converted
+    - Run the pilot (task 1.4), correct `code-driven.json`, then run all 67 routes
+    - _Requirements: 3.4, 3.6, 3.7, 3.8_
+  - [x] 10.3 Implement `SeedRunner`
+    - Runs after Flyway and the bootstrap when `SSASR_SEED=true`; for each page, create the page, its Tab and Sections as PUBLISHED when the path is new, skip it when it exists; same rule for Media by `file_name`; copy the files to the image directory; log created and skipped counts
+    - Validate every seeded body with `RichTextValidator`; fail the run on an invalid body
+    - _Requirements: 3.5, 3.6_
+  - [x]* 10.4 Write the seed tests
+    - On an empty database: 80 pages (67 CONTENT, 12 GROUP, 1 LINK), every `ssasr-unified` route has a CONTENT page, all bodies valid, all Sections PUBLISHED with their Tab; a second run changes nothing; an Editor's change is not overwritten
+    - _Requirements: 12.4_
+  - [x]* 10.5 Write property test: seed is idempotent
+    - **Property 11: Running the seed any number of times on any starting state of existing pages leaves existing pages unchanged and creates only the missing ones**
+    - **Validates: Requirements 3.5**
+  - [ ] 10.6 Review the seed report with the owner
+    - Present `seed-report.md`: pages with code-driven parts, interleaved text, and anything not converted. Fix `code-driven.json` and re-run, never edit the JSON by hand
+    - _Requirements: 3.4, 3.7, 3.8_
+
+- [x] 11. Public frontend integration (`ssasr-unified`)
+  - [x] 11.1 Add the CMS client in `src/cms/api`
+    - `client.ts`: base URL from `VITE_API_BASE_URL` (default `/api/v1`), 5-second timeout, JSON parsing, Problem_Response parsing; `pages.ts`: `getPage(path)`, `getNavigation()`
+    - `vite.config.ts`: proxy `/api` to `http://localhost:8080`
+    - _Requirements: 10.2, 10.3_
+  - [x] 11.2 Implement the `RichText` renderer
+    - Switch on node type: paragraph, heading 3 and 4, lists, blockquote, rule, table, image (`figure` and `figcaption`), `link` (relative paths with `RouterLink`, absolute with `rel="noopener noreferrer"`), marks; unknown nodes render nothing; no `dangerouslySetInnerHTML`; same MUI typography as `ContentSection`
+    - _Requirements: 10.1_
+  - [x] 11.3 Implement `CmsPageRoute`, `CmsSections` and `CmsOr`
+    - `CmsPageRoute` fetches the page and supplies it through a React context; success renders `PageContainer`, `PageTitle` with breadcrumbs, a MUI `Tabs` bar only when more than one visible Tab exists (selected Tab in `?tab=`), and each Section as a `ContentCard` with its heading and `RichText`
+    - Timeout, network error or 5xx: render the existing page component; 404: `NotFoundPage`; GROUP: navigate to `redirectTo` with `replace`
+    - `CmsOr placement fallback` and `CmsSections placement` read the Tab with `hasCodeContent`; with no context they show the fallback
+    - `DocumentMeta` takes title and description from the page, with `resolveMeta` as fallback
+    - _Requirements: 10.1, 10.3, 10.4, 10.6_
+  - [x] 11.4 Implement `useCmsNavigation`
+    - Map the API tree to the existing `NavItem[]` shape so `SiteHeader` and `LeftNav` need no change; use static `navigationData` on failure; cache for the session
+    - _Requirements: 10.1, 10.3_
+  - [x] 11.5 Wire the routes
+    - Text-only pages: route element becomes `<CmsPageRoute path=... fallback={<ExistingPage/>}/>`; pages with code-driven parts keep their component and use `CmsOr` and `CmsSections` where they have text; GROUP routes use the CMS redirect instead of the static redirect
+    - Keep the 404 page, legacy redirects and the researcher profile route as they are
+    - _Requirements: 10.1, 10.3, 10.4_
+  - [x] 11.6 Update existing tests and layout inventory
+    - Existing page and routing tests keep passing through the fallback (no backend in tests); add a Vitest mock of the API where a test needs CMS output
+    - Run `npm run build` and `npm run layout:check` against a seeded backend and against no backend; record any exception in `scripts/layout-inventory.json` only after asking the owner
+    - _Requirements: 10.5_
+  - [x]* 11.7 Write the public frontend tests
+    - API client timeout, Problem_Response parsing; `RichText` for each node, an unknown node, a link with each scheme, and `<script>` in text stays text; `CmsPageRoute` and `CmsOr` for success, 404, GROUP redirect, timeout and 5xx fallback; single and multiple Tab behaviour; `useCmsNavigation` mapping
+    - _Requirements: 12.6_
+  - [x]* 11.8 Write property test: renderer never executes content
+    - **Property 12: For any valid document the rendered output contains no element created from text content (no script, no event handler attribute) and one DOM node per allowed node**
+    - **Validates: Requirements 10.1**
+  - [x]* 11.9 Write the seed parity check
+    - Playwright and Vitest check against a seeded backend: for each of the 67 routes, the visible text of the CMS-rendered text blocks equals the legacy page's text; differences must be listed in `seed-report.md`
+    - _Requirements: 3.3, 12.4_
+
+- [ ] 12. Admin frontend (`ssasr-unified`, `src/admin`)
+  - [ ] 12.1 Add the admin shell, authentication and routing
+    - Dependencies from task 1.1 and 1.3 (`@tiptap/*`, `mui-tiptap` or MUI toolbar, `@dnd-kit/*`, `@tanstack/react-query`); `/admin` routes outside `PageLayout`, loaded with `React.lazy`, `noindex` meta, no menu entry
+    - `AuthProvider`: access token in memory, restore the session from the refresh cookie at load, refresh 60 seconds before expiry, one refresh and one retry on 401, then the login page; `ProtectedRoute`; `LoginPage`; forced change-password form
+    - _Requirements: 9.1, 9.2_
+  - [ ] 12.2 Build the Pages screen
+    - MUI table with paging, search, filters (site, state, kind), state chips; row actions: edit, publish, unpublish, archive, restore, delete (ADMIN, confirmation dialog); "New page" dialog (path, title, kind, parent, menu fields, link target for LINK)
+    - _Requirements: 9.3_
+  - [ ] 12.3 Build the rich-text editor
+    - `RichTextEditor` with only the allowed nodes: headings 3 and 4, bold, italic, underline, bulleted and numbered lists, quote, link (allowed schemes only, no open on click), table, horizontal rule, and a custom `image` node with one attribute `mediaId` shown through a node view; toolbar lists only allowed controls and carries `aria-label`s
+    - "Insert image" opens `MediaPickerDialog`; the editor emits `getJSON()` on save and shows the validation path returned by the backend
+    - _Requirements: 9.5_
+  - [ ] 12.4 Build the Page editor screen
+    - Page form (title, path, parent tree select, menu label, show in menu, sort order, meta description) with its own Save and `version`; Tab bar (add, rename, hide, reorder, ADMIN delete); under the selected Tab, Sections in "Top" and, when `has_code_content`, "Bottom" groups, each an `Accordion` with heading, visibility switch, placement select, `RichTextEditor`, own Save, an unsaved marker; add, hide, reorder (drag handles and up and down buttons), ADMIN delete
+    - GROUP and LINK pages show only the page form (and link target)
+    - Publish shows `warnings` and requires a confirmation checkbox; `useBlocker` and `beforeunload` warn about unsaved changes
+    - Preview renders the draft through `RichText` in the public page layout, including draft Tabs and Sections
+    - On a page in `builtInLayout.ts` or an interleaved page, show a notice that edits are saved but the site keeps its built-in layout and text until Phase 2
+    - _Requirements: 9.4, 9.8, 9.10, 9.11_
+  - [ ] 12.5 Build the Media and Users screens
+    - Media: thumbnail grid (images load through `/admin/media/{id}/file`), drag-and-drop upload, edit dialog (alt text, caption, credit, note), ADMIN copyright switch and delete, warning chip on uncleared images; `MediaPickerDialog`
+    - Users (ADMIN): list, create (one-time password shown once), change role, deactivate, reset password
+    - _Requirements: 9.6, 9.7_
+  - [ ] 12.6 Handle errors and accessibility
+    - 400 field errors beside their fields; 409 stale version shows "Someone else changed this" with a Reload button and keeps the Editor's text in a copy field; 403 shows a permission message; 429 on login shows the wait time
+    - Labelled controls, visible focus, keyboard operation for every action including reordering
+    - _Requirements: 9.9, 9.12_
+  - [ ]* 12.7 Write the admin tests
+    - Login, token refresh and retry, `ProtectedRoute`, forced password change; page list filters and actions by role; section save sends `version`; reorder sends the right order; Tab rules (last Tab cannot be deleted in the UI); 400 and 409 mapping; claim warning confirmation; unsaved-changes blocker; editor toolbar offers only allowed controls
+    - _Requirements: 12.6_
+
+- [ ] 13. Deployment
+  - [ ] 13.1 Proxy the API from nginx
+    - `ssasr-unified/nginx.conf`: `location /api/ { proxy_pass http://backend:8080; X-Forwarded-For, X-Request-Id; client_max_body_size 6m; }`; keep the existing security headers and SPA fallback
+    - Add `backend` and `mysql` to a compose file for the whole site (extends the backend compose file)
+    - Do not build or redeploy Docker for the owner unless asked
+    - _Requirements: 11.9_
+  - [ ] 13.2 Document the first start
+    - README steps: set `SSASR_BOOTSTRAP_ADMIN_*`, `SSASR_JWT_SECRET`, database and image directory variables, start with `SSASR_SEED=true`, log in, change the password, then unset the seed flag; back up the database and the image directory together
+    - _Requirements: 11.11, 13.2_
+
+- [ ] 14. Combined requirements document
+  - [ ] 14.1 Add Part 5 to `ssasr/REQUIREMENTS.md` after the owner approves
+    - A short part that points to this spec and states the precedence (Part 5 adds the backend and does not change Parts 1 to 4)
+    - _Requirements: 13.4_
+
+- [ ] 15. Final checks
+  - [ ] 15.1 Switch on and meet the quality gates
+    - JaCoCo rule at 80% line coverage on `page`, `auth` and `richtext`; dependency vulnerability check in the build (no known critical issue, or each exception listed with its reason)
+    - _Requirements: 11.2, 12.5_
+  - [ ] 15.2 Run the whole backend and frontend suites
+    - `mvn verify`; in `ssasr-unified`: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm run layout:check`
+    - _Requirements: 1.6, 10.5_
+  - [ ] 15.3 Check the security rules end to end
+    - Walk through Requirement 11 against a running stack: CORS from an unknown origin, a `javascript:` link, an uncleared image, an Editor deleting, a locked account, a 500 without stack trace, weak secret in `prod`
+    - _Requirements: 11.1 to 11.8_
+  - [ ] 15.4 Ensure all tests pass and report to the owner
+    - Report the seed report items that need decisions, the open questions Q1 to Q6 in `requirements.md`, and the 13 open content decisions in `open-decisions.md`
+    - Ask the owner if questions arise
+
+## Notes
+
+- Tasks marked with `*` are tests. They are required for the quality gates in task 15 and are listed separately so each can be done and checked on its own.
+- Each property test names the property it checks and the requirement it validates.
+- Phase 2 (page layout editor and styler, header and left-nav editor, left-nav items under header items, tab layout) has no tasks here. It gets its own requirements and design.

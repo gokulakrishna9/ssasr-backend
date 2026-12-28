@@ -1,0 +1,16 @@
+{
+  "description": "Parts of a page that stay in React code (decision D6): they are not converted to Sections. A block that contains an element matching one of these selectors is left out as a whole and listed in seed-report.md. Edit this file and run the generator again; never edit pages.json by hand. The first matching entry names the part in the report.",
+  "skip": "section[data-card-exempt='title bar'], nav[aria-label='breadcrumb'], [data-left-nav], [data-testid='back-button'], script, style, noscript",
+  "subtitle": "[data-card-exempt='page subtitle']",
+  "group": "[data-content-card], .MuiCard-root, .MuiPaper-root, .MuiAlert-root",
+  "codeDriven": [
+    { "name": "carousel", "selector": "[aria-roledescription='carousel'], [data-card-exempt='carousel'], [data-card-exempt='hero carousel'], .embla" },
+    { "name": "gallery", "selector": "[aria-label^='View ']" },
+    { "name": "dialog", "selector": "[role='dialog'], dialog, .MuiDialog-root, .MuiModal-root" },
+    { "name": "form", "selector": "form, input, textarea, select, fieldset, [role='combobox'], [role='checkbox'], [role='switch'], [role='slider'], .MuiFormControl-root" },
+    { "name": "researcher card", "selector": ".MuiAvatar-root" },
+    { "name": "tabs", "selector": "[role='tablist']" },
+    { "name": "chart or media", "selector": "canvas, video, audio, iframe, object, embed, svg:not([aria-hidden='true'])" },
+    { "name": "button", "selector": "button, [role='button'], .MuiButtonBase-root" }
+  ]
+}

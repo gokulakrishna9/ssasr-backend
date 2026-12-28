@@ -1,0 +1,17 @@
+# Build output and local data
+target/
+data/
+*.log
+
+# Secrets and local settings: never commit
+.env
+application-local.yml
+
+# Tools
+node_modules/
+.idea/
+.vscode/
+*.iml
+
+# jqwik property-test database
+.jqwik-database
