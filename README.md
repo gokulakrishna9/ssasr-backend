@@ -8,7 +8,7 @@ The spec is in `.kiro/specs/ssasr-backend/` (`requirements.md`, `design.md`, `ta
 
 ## Status
 
-Done: project set-up, the database layer, the rich-text rules, and authentication and user management (login, refresh tokens, roles, lock-out, forced password change, the first ADMIN, audit trail). Images (`/api/v1/admin/media`, public `/api/v1/media/{id}`) and the admin API for pages, tabs and sections (`/api/v1/admin/pages`, `/tabs`, `/sections`) are done. The public page and navigation API (`GET /api/v1/pages?path=`, `GET /api/v1/navigation`) is done too. The seed is added by a later task.
+Done: project set-up, the database layer, the rich-text rules, and authentication and user management (login, refresh tokens, roles, lock-out, forced password change, the first ADMIN, audit trail). Images (`/api/v1/admin/media`, public `/api/v1/media/{id}`) and the admin API for pages, tabs and sections (`/api/v1/admin/pages`, `/tabs`, `/sections`) are done. The public page and navigation API (`GET /api/v1/pages?path=`, `GET /api/v1/navigation`) is done too. The seed (see "Seed"), the website's use of the API, the `/admin` screens in `ssasr-unified`, and the one-origin deployment (see "Deploy and first start") are done.
 
 ## Run it locally
 
@@ -62,6 +62,7 @@ A variable marked "required" has no default: the application does not start with
 | `SSASR_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API. Leave empty when the site and the API share one origin through nginx. No wildcards in `prod`. | empty (`dev`: the two Vite ports) |
 | `SSASR_BOOTSTRAP_ADMIN_EMAIL`, `SSASR_BOOTSTRAP_ADMIN_PASSWORD` | Create the first ADMIN when the user table is empty. See the next section. | empty |
 | `SSASR_SEED` | `true` loads the website's current text (80 pages, 266 sections, 19 images) at start-up. Only what is missing is created; an existing page or image is never changed, so it is safe to leave on. See "Seed". | `false` |
+| `SSASR_WEB_BIND`, `SSASR_WEB_PORT` | Only for `docker-compose.site.yml`: the host address and port of the website. Use `0.0.0.0` only when nothing else on the host terminates TLS in front of it. | `127.0.0.1`, `8080` |
 
 Other settings are under `ssasr.*` in `src/main/resources/application.yml`: token lifetimes (`jwt.access-ttl` 15 minutes, `jwt.refresh-ttl` 7 days), the login lock (`login.max-failures` 5, `login.lock-minutes` 15), `security.bcrypt-strength` (12; the prod profile refuses less than 10), `security.secure-cookies` (true; only the dev profile turns it off) and the claim-term list.
 
@@ -94,9 +95,26 @@ The access token goes in `Authorization: Bearer ...` and lasts 15 minutes. The r
 
 The database and the image directory belong together: a page can refer to an image file, and an image file without its database row is lost. Back both up at the same time. With Docker, back up the `mysql-data` and `images` volumes.
 
-## Deploy
+## Deploy and first start
 
-The Docker image (`Dockerfile`) runs as a non-root user on port 8080 with the `prod` profile. nginx in front of it serves the React app and proxies `/api/` to the backend, so the browser sees one origin. See the design document, "Deployment".
+The Docker image (`Dockerfile`) runs as a non-root user on port 8080 with the `prod` profile. The nginx of `ssasr-unified` serves the website and proxies `/api/` to the backend, so the browser sees one origin and no cross-origin access is needed. `docker-compose.site.yml` runs the three containers this way: only the website has a host port; the backend and MySQL are reachable only inside the compose network. See the design document, "Deployment".
+
+1. Create `.env` (`copy .env.example .env`) and set:
+   - `SSASR_DB_PASSWORD`, `SSASR_DB_ROOT_PASSWORD`: long random values.
+   - `SSASR_JWT_SECRET`: at least 32 random bytes. The `prod` profile refuses to start with a shorter value or the development default.
+   - `SSASR_BOOTSTRAP_ADMIN_EMAIL`, `SSASR_BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters): the first ADMIN.
+   - `SSASR_SEED=true`: loads the website's current text.
+2. Start everything. `ssasr-unified` must be at `../ssasr/ssasr-unified`; its image is built as `ssasr-site-web`:
+   ```
+   docker compose -f docker-compose.yml -f docker-compose.site.yml up -d --build
+   ```
+   The backend waits for MySQL, runs the migrations, creates the ADMIN and loads the seed. Follow it with `docker compose -f docker-compose.yml -f docker-compose.site.yml logs -f backend`.
+3. Open `http://localhost:8080` (the website) and `http://localhost:8080/admin`. Sign in with the bootstrap account; the admin screens ask for a new password first.
+4. Remove `SSASR_BOOTSTRAP_ADMIN_PASSWORD` from `.env`. `SSASR_SEED` can stay on (a second run changes nothing) or be removed. Apply the change with the same `up -d` command.
+
+On a server, put TLS in front of the web port (a host nginx, Caddy or a load balancer) and keep `SSASR_WEB_BIND` at `127.0.0.1` behind it. The refresh cookie is `Secure`: browsers send it over plain http only to `localhost`, so without TLS the admin session is not kept. Back up the `mysql-data` and `images` volumes together (see "Backups").
+
+If the backend is down, the website still works: `/api` answers 502 and every page shows its built-in content. nginx starts without the backend too, because it looks the backend up at request time.
 
 ## Seed
 

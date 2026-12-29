@@ -1,0 +1,37 @@
+# The whole site on one origin: MySQL, the backend (prod profile) and the website (ssasr-unified with nginx).
+# It extends docker-compose.yml, so run both files together:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.site.yml up -d --build
+#
+# Then open http://localhost:8080. nginx serves the website and proxies /api/ to the backend; the backend and MySQL
+# have no port on the host. On a server, put TLS in front of the web port (a host nginx, Caddy or a load balancer):
+# the refresh cookie is Secure, and browsers send it over plain http only to localhost.
+#
+# Needs in .env (see .env.example): SSASR_DB_PASSWORD, SSASR_DB_ROOT_PASSWORD, SSASR_JWT_SECRET, and for the first
+# start SSASR_BOOTSTRAP_ADMIN_EMAIL, SSASR_BOOTSTRAP_ADMIN_PASSWORD and SSASR_SEED=true (README, "First start").
+# The website is built from ../ssasr/ssasr-unified. The image gets its own name, so an image you built yourself
+# (for example ssasr-unified:latest) is not replaced.
+services:
+  mysql:
+    ports: !reset []
+    restart: unless-stopped
+
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SSASR_JWT_SECRET: ${SSASR_JWT_SECRET:?Set SSASR_JWT_SECRET in .env (at least 32 random bytes)}
+      # One origin: the browser talks only to nginx, so no cross-origin access is allowed.
+      SSASR_ALLOWED_ORIGINS: ""
+    ports: !reset []
+    restart: unless-stopped
+
+  web:
+    build: ../ssasr/ssasr-unified
+    image: ssasr-site-web
+    depends_on:
+      # started, not healthy: the website works without the backend (pages show their built-in content)
+      backend:
+        condition: service_started
+    ports:
+      - "${SSASR_WEB_BIND:-127.0.0.1}:${SSASR_WEB_PORT:-8080}:8080"
+    restart: unless-stopped

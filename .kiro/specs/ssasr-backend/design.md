@@ -359,6 +359,55 @@ The public Page DTO is `{id, path, kind, title, metaDescription, redirectTo?, ta
 - **Layout check** (task 11.6). Without a backend all 469 measurements pass, as before. With the seeded backend, 26 pages drawn from their Sections were taller than their one-screen or two-screen budget at 1920x1080, because every Section is a full-width card in one column where the built-in pages use grids and columns. **Owner's decision (2026-12-28): these pages keep their built-in layout until the Phase 2 layout editor.** They are listed in `src/cms/builtInLayout.ts`; `CmsPageRoute` shows the built-in page for them without asking the CMS. Their Sections exist and can be edited, but an edit does not show on the site until the path leaves the list (the admin editor must say so, task 12). Nothing was added to `scripts/layout-inventory.json`. With the list in place the layout check passes all 469 measurements with the seeded backend as well. The Plant Electrophysiology title wrap at 375 px came from a second container around `PageTitle` and is fixed.
 - **Vite preview proxy.** Under load on this machine the `vite preview` proxy (`http-proxy`) leaves about 2 to 4% of image responses unanswered; the backend answers every one when called directly. The checks therefore call the backend directly (the dev profile allows the origin `http://localhost:4173`). Production uses nginx, which is not affected; `npm start` with the proxy is fine for editing.
 - **Tests.** 61 new Vitest tests: client (timeout, errors, Problem_Response, settings), renderer (every node, marks, link schemes, images, unknown nodes, HTML in text), Property 12 (150 random documents with hostile text and addresses: no script, iframe, svg or event-handler attribute, only allowed addresses, one element per node; 100 runs of hostile text shown as text), `CmsPageRoute`, `CmsOr` and PageShell (success, 404, GROUP, timeout, 5xx, network error, switched off, cache, Tabs and `?tab=`, subtitle rules, title and description), and `useCmsNavigation`. The full suite passes: 72 files, 718 tests.
+**As built (task 12, `ssasr-unified/src/admin`), completed 2026-12-29.**
+- **Done.** 12.1 to 12.6 are built, and a scripted walkthrough in Chrome against a seeded backend passes end to end:
+  - redirect to login, `noindex`, the wrong-password message, login, and the forced password change
+  - the session surviving a reload, the Pages list (80 pages), search
+  - opening a page, editing and saving a section, the unsaved-changes prompt, the preview, and the built-in-layout notice
+  - image upload, alt text and copyright clearing
+  - creating an Editor and showing the one-time password
+  - Editor restrictions (no delete, no Users screen)
+  - publishing with claim terms, where Publish stays disabled until confirmed
+- **Dependencies** (versions checked in task 1): `@tiptap/*` 3.35.3, `mui-tiptap` 1.31.0, `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2, `@tanstack/react-query` 5.109.0. The admin area is a lazy chunk (`AdminApp`, 757 kB, 240 kB gzipped). The public chunk contains none of TipTap, dnd-kit or React Query (checked in the build output).
+- **Routing.** `/admin/*` is a top-level route outside `RootLayout` and `PageLayout`. `AdminApp` has its own `QueryClient`, `AuthProvider` and nested routes: `login`, index (Pages), `pages/:id`, `media`, and `users` (ADMIN only).
+- **Session** (`api/session.ts`, `api/http.ts`, `auth/AuthProvider.tsx`).
+  - The access token is held in memory only.
+  - At load the session is restored with `POST /auth/refresh`, and refreshed again 60 s before expiry.
+  - On a 401 the client makes one refresh and one retry, then signs out.
+  - Refreshes never overlap, neither within a tab (one shared promise) nor across tabs (Web Locks `ssasr-admin-refresh`). This matters because a reused refresh token ends all sessions of the user.
+  - A 403 `PASSWORD_CHANGE_REQUIRED` switches to the password form.
+  - `/auth/*` requests use `credentials: 'include'`.
+  - Admin image files are fetched with the token and shown as blob URLs (`useAuthedImage`), because an `<img>` cannot send the token.
+- **Editor** (`editor/extensions.ts`).
+  - Same extension set as the spike: StarterKit with headings 3 and 4, and no code, code block or strike.
+  - Link keeps only `href` and `title`, and `isAllowedUri` allows http(s), mailto, tel and paths from `/`.
+  - Table, plus an image node with only `mediaId`. A pasted image with a free address is not accepted.
+  - Toolbar, each control with an accessible name: Styles, Bold, Italic, Underline, Link, Bulleted list, Ordered list, Blockquote, Insert horizontal line, Insert table, Insert image, Undo, Redo.
+- **Page editor.**
+  - The page form has its own Save and `version`.
+  - Tabs can be added, renamed or hidden, and moved left or right. Delete is ADMIN only and off for the last tab; at most 10 tabs.
+  - Sections are listed per placement as Accordions. They can be reordered by drag and drop, keyboard, or up/down buttons; the whole list is sent at once.
+  - Each section has its own Save with `version`, an unsaved marker, and Undo.
+  - Body errors are shown with their JSON path.
+  - After a 409, a ConflictNotice keeps the Editor's text in a copy field and offers Reload.
+  - Unsaved drafts are tracked per section, keyed by version, so a reload doesn't lose other sections' edits.
+  - `useBlocker` and `beforeunload` guard against leaving with unsaved changes.
+  - The preview shows the draft as a visitor would see it.
+  - Pages in `builtInLayout.ts`, and the four interleaved pages (`interleavedPaths`, same file), show a notice that edits are saved but not yet shown on the site.
+- **Small change to the public code.** `RichText` and `CmsSection` take an optional `imageRenderer`, used only by the admin preview.
+- **Tests written so far** (`src/admin/**`), all passing when last run:
+  - `api/http.test.ts` (8)
+  - `editor/extensions.test.ts` (7): the schema has exactly the backend's 15 nodes and 4 marks
+  - `auth/auth.test.tsx` (10)
+  - `pages/pages.test.tsx` (8)
+  - `pages/editor.test.tsx` (18)
+  - Test helpers: `testing/mockApi.ts`, `fixtures.ts`, `renderAdmin.tsx` (uses the jsdom router shim).
+- **Completed.**
+  - `media/media.test.tsx` (4) and `users/users.test.tsx` (3) pass, so the admin area has 58 tests.
+  - The full Vitest suite passes: 79 files, 776 tests. The Page editor tests use a 20 s timeout, because they mount TipTap and type into it, which is slow when the suite runs in parallel.
+  - `npm run build` (including `tsc`) passes.
+  - The layout check without a backend passes all 469 measurements.
+  - The `ssasr-unified` README has an "Admin" section.
 ### Cross-cutting
 
 - **Correlation ID.** A `WebFilter` reads `X-Request-Id` (accepted if it matches `[A-Za-z0-9-]{8,64}`) or generates a UUID, writes it to the Reactor context and the response header. Micrometer context propagation (`Hooks.enableAutomaticContextPropagation()`) copies it into the log MDC.
@@ -506,6 +555,13 @@ src/admin/                     lazy-loaded chunk (React.lazy at the /admin route
 - `docker-compose.yml`: `mysql:8.4` (volume, health check), `backend` (depends on a healthy database, `SSASR_IMAGE_DIR=/data/images` on a volume).
 - Production: the compose file is extended with the existing `ssasr-unified` nginx container, which proxies `/api/`. Backups cover the MySQL volume and the image volume together.
 - First start: set `SSASR_BOOTSTRAP_ADMIN_*` and `SSASR_SEED=true`, start, log in, change the password, then unset the seed flag.
+
+**As built (task 13), completed 2026-12-29.**
+
+- **nginx `/api/`** (`ssasr-unified/nginx.conf`). `resolver 127.0.0.11` (Docker's DNS) with `set $ssasr_backend http://backend:8080; proxy_pass $ssasr_backend;`, so the host `backend` is looked up per request. A static `proxy_pass http://backend:8080` was rejected: nginx refuses to start when the host does not resolve, and the website must run without the backend (Requirement 10.3, built-in content as fallback). Because the variable form passes the request URI unchanged, `/api/v1/...` reaches the backend as is. Sets `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Request-Id $request_id` (the backend keeps a valid one, so nginx and backend logs share the ID). `client_max_body_size 6m` (images are limited to 5 MB by the backend). The security-headers snippet is not included in this location, because the backend sets its own headers (`nosniff`, `no-store`, HSTS in `prod`). The SPA fallback and the other locations are unchanged.
+- **`docker-compose.site.yml`** extends `docker-compose.yml`: the backend runs `prod`, `SSASR_JWT_SECRET` is required (`:?`), `SSASR_ALLOWED_ORIGINS` is empty (one origin), MySQL and the backend lose their host ports (`ports: !reset []`), all three restart `unless-stopped`. `web` builds `../ssasr/ssasr-unified` as the image `ssasr-site-web`, so an image the owner built (`ssasr-unified:latest`) is not replaced, and publishes `${SSASR_WEB_BIND:-127.0.0.1}:${SSASR_WEB_PORT:-8080}:8080`. It waits for the backend to start, not to be healthy. TLS is expected in front on a server, because the refresh cookie is `Secure`.
+- **Checked** with throwaway containers (all removed afterwards; the owner's images were not built or replaced): `nginx -t` in `nginx:1.27-alpine`; with a stand-in backend the URI and the headers arrived; a 5 MB POST passed and a 7 MB POST got 413; with the backend stopped `/api` answered 502 in about 2 s while `/` answered 200; on a network without Docker DNS nginx still started. `docker compose -f docker-compose.yml -f docker-compose.site.yml config` fails without `SSASR_JWT_SECRET` and, with it, shows `prod`, empty origins, only `127.0.0.1:8080` published. The full stack was not started with this file.
+- **Docs:** backend README "Deploy and first start", `.env.example` (`SSASR_JWT_SECRET`, `SSASR_WEB_BIND`, `SSASR_WEB_PORT`), `ssasr-unified` README "Docker". The image health check uses `/actuator/health/liveness` (task 2), not `/actuator/health`, so a database outage does not restart the container.
 
 ## Open Technical Checks
 

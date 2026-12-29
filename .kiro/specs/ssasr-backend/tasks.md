@@ -282,49 +282,49 @@ Conventions for every task:
     - Playwright and Vitest check against a seeded backend: for each of the 67 routes, the visible text of the CMS-rendered text blocks equals the legacy page's text; differences must be listed in `seed-report.md`
     - _Requirements: 3.3, 12.4_
 
-- [ ] 12. Admin frontend (`ssasr-unified`, `src/admin`)
-  - [ ] 12.1 Add the admin shell, authentication and routing
+- [x] 12. Admin frontend (`ssasr-unified`, `src/admin`)
+  - [x] 12.1 Add the admin shell, authentication and routing
     - Dependencies from task 1.1 and 1.3 (`@tiptap/*`, `mui-tiptap` or MUI toolbar, `@dnd-kit/*`, `@tanstack/react-query`); `/admin` routes outside `PageLayout`, loaded with `React.lazy`, `noindex` meta, no menu entry
     - `AuthProvider`: access token in memory, restore the session from the refresh cookie at load, refresh 60 seconds before expiry, one refresh and one retry on 401, then the login page; `ProtectedRoute`; `LoginPage`; forced change-password form
     - _Requirements: 9.1, 9.2_
-  - [ ] 12.2 Build the Pages screen
+  - [x] 12.2 Build the Pages screen
     - MUI table with paging, search, filters (site, state, kind), state chips; row actions: edit, publish, unpublish, archive, restore, delete (ADMIN, confirmation dialog); "New page" dialog (path, title, kind, parent, menu fields, link target for LINK)
     - _Requirements: 9.3_
-  - [ ] 12.3 Build the rich-text editor
+  - [x] 12.3 Build the rich-text editor
     - `RichTextEditor` with only the allowed nodes: headings 3 and 4, bold, italic, underline, bulleted and numbered lists, quote, link (allowed schemes only, no open on click), table, horizontal rule, and a custom `image` node with one attribute `mediaId` shown through a node view; toolbar lists only allowed controls and carries `aria-label`s
     - "Insert image" opens `MediaPickerDialog`; the editor emits `getJSON()` on save and shows the validation path returned by the backend
     - _Requirements: 9.5_
-  - [ ] 12.4 Build the Page editor screen
+  - [x] 12.4 Build the Page editor screen
     - Page form (title, path, parent tree select, menu label, show in menu, sort order, meta description) with its own Save and `version`; Tab bar (add, rename, hide, reorder, ADMIN delete); under the selected Tab, Sections in "Top" and, when `has_code_content`, "Bottom" groups, each an `Accordion` with heading, visibility switch, placement select, `RichTextEditor`, own Save, an unsaved marker; add, hide, reorder (drag handles and up and down buttons), ADMIN delete
     - GROUP and LINK pages show only the page form (and link target)
     - Publish shows `warnings` and requires a confirmation checkbox; `useBlocker` and `beforeunload` warn about unsaved changes
     - Preview renders the draft through `RichText` in the public page layout, including draft Tabs and Sections
     - On a page in `builtInLayout.ts` or an interleaved page, show a notice that edits are saved but the site keeps its built-in layout and text until Phase 2
     - _Requirements: 9.4, 9.8, 9.10, 9.11_
-  - [ ] 12.5 Build the Media and Users screens
+  - [x] 12.5 Build the Media and Users screens
     - Media: thumbnail grid (images load through `/admin/media/{id}/file`), drag-and-drop upload, edit dialog (alt text, caption, credit, note), ADMIN copyright switch and delete, warning chip on uncleared images; `MediaPickerDialog`
     - Users (ADMIN): list, create (one-time password shown once), change role, deactivate, reset password
     - _Requirements: 9.6, 9.7_
-  - [ ] 12.6 Handle errors and accessibility
+  - [x] 12.6 Handle errors and accessibility
     - 400 field errors beside their fields; 409 stale version shows "Someone else changed this" with a Reload button and keeps the Editor's text in a copy field; 403 shows a permission message; 429 on login shows the wait time
     - Labelled controls, visible focus, keyboard operation for every action including reordering
     - _Requirements: 9.9, 9.12_
-  - [ ]* 12.7 Write the admin tests
+  - [x]* 12.7 Write the admin tests
     - Login, token refresh and retry, `ProtectedRoute`, forced password change; page list filters and actions by role; section save sends `version`; reorder sends the right order; Tab rules (last Tab cannot be deleted in the UI); 400 and 409 mapping; claim warning confirmation; unsaved-changes blocker; editor toolbar offers only allowed controls
     - _Requirements: 12.6_
 
-- [ ] 13. Deployment
-  - [ ] 13.1 Proxy the API from nginx
+- [x] 13. Deployment
+  - [x] 13.1 Proxy the API from nginx
     - `ssasr-unified/nginx.conf`: `location /api/ { proxy_pass http://backend:8080; X-Forwarded-For, X-Request-Id; client_max_body_size 6m; }`; keep the existing security headers and SPA fallback
     - Add `backend` and `mysql` to a compose file for the whole site (extends the backend compose file)
     - Do not build or redeploy Docker for the owner unless asked
     - _Requirements: 11.9_
-  - [ ] 13.2 Document the first start
+  - [x] 13.2 Document the first start
     - README steps: set `SSASR_BOOTSTRAP_ADMIN_*`, `SSASR_JWT_SECRET`, database and image directory variables, start with `SSASR_SEED=true`, log in, change the password, then unset the seed flag; back up the database and the image directory together
     - _Requirements: 11.11, 13.2_
 
-- [ ] 14. Combined requirements document
-  - [ ] 14.1 Add Part 5 to `ssasr/REQUIREMENTS.md` after the owner approves
+- [x] 14. Combined requirements document
+  - [x] 14.1 Add Part 5 to `ssasr/REQUIREMENTS.md` after the owner approves
     - A short part that points to this spec and states the precedence (Part 5 adds the backend and does not change Parts 1 to 4)
     - _Requirements: 13.4_
 
