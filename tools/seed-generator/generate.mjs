@@ -1,4 +1,4 @@
-// Seed generator (design "Seed Generation"). Renders every route of ssasr-unified in Chrome, cuts the page into
+// Seed generator (design "Seed Generation"). Renders every route of the website (web/) in Chrome, cuts the page into
 // Sections, and writes pages.json, media.json, the image files and seed-report.md.
 //
 //   npm run generate                 all routes, writes src/main/resources/seed and tools/seed-generator/seed-report.md
@@ -6,7 +6,7 @@
 //   npm run generate -- --only /about,/contact --out some/dir
 //   --no-build                       reuse the build in %TEMP%/ssasr-seed-dist
 //
-// ssasr-unified is read, never changed: the app is built into a temporary folder and the folder is served by `vite preview`.
+// The website (web/) is read, never changed: the app is built into a temporary folder and the folder is served by `vite preview`.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -19,7 +19,7 @@ import { buildSections } from "./lib/sections.mjs";
 import { buildPageTree, checkTree, countByKind } from "./lib/site.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const UNIFIED = path.resolve(HERE, "../../../ssasr/ssasr-unified");
+const UNIFIED = path.resolve(HERE, "../../web"); // the website, copied from ssasr-unified 36aaa3b
 const BACKEND = path.resolve(HERE, "../..");
 const DIST = path.join(os.tmpdir(), "ssasr-seed-dist");
 const PORT = 4180;
@@ -58,13 +58,13 @@ if (problems.length) {
 const counts = countByKind(pages);
 console.log(`Page tree: ${counts.CONTENT} CONTENT, ${counts.GROUP} GROUP, ${counts.LINK} LINK`);
 
-// ---- build and serve ssasr-unified (read only) ----
+// ---- build and serve the website (read only) ----
 function run(command, args, options) {
   const result = spawnSync(command, args, { stdio: "inherit", ...options });
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed`);
 }
 if (!flag("no-build")) {
-  console.log("Building ssasr-unified into " + DIST);
+  console.log("Building the website (web/) into " + DIST);
   fs.rmSync(DIST, { recursive: true, force: true });
   // The seed is today's built-in text: the app is built with its CMS client switched off, so no page asks the backend.
   run(process.execPath, [path.join(UNIFIED, "node_modules/vite/bin/vite.js"), "build", "--outDir", DIST, "--emptyOutDir", "--logLevel", "warn"], {

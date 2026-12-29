@@ -1,6 +1,6 @@
 # Seed generator
 
-Renders every route of `ssasr-unified` in Chrome and writes the CMS seed:
+Renders every route of the website in `web/` (copied from `ssasr-unified`) in Chrome and writes the CMS seed:
 
 | Output | What it is |
 |---|---|
@@ -9,7 +9,7 @@ Renders every route of `ssasr-unified` in Chrome and writes the CMS seed:
 | `src/main/resources/seed/routes.json` | the routes of the app (the seed tests check each one has a page) |
 | `tools/seed-generator/seed-report.md` | for every page: Sections created, code-driven parts left out, interleaved text, text not covered, notes. **Read this first.** |
 
-`ssasr-unified` is only read. The app is built into `%TEMP%\ssasr-seed-dist` with its CMS client switched off (`VITE_CMS_ENABLED=false`) and served from there with `vite preview` on port 4180; the browser also refuses every `/api` request. So the generator always reads the built-in pages, even while a backend is running.
+The website in `web/` is only read. The app is built into `%TEMP%\ssasr-seed-dist` with its CMS client switched off (`VITE_CMS_ENABLED=false`) and served from there with `vite preview` on port 4180; the browser also refuses every `/api` request. So the generator always reads the built-in pages, even while a backend is running.
 
 ## Run it
 

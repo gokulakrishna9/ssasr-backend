@@ -251,10 +251,7 @@ The first database content is built from the existing `ssasr-unified` pages, so 
 
 Recorded here so the Phase 1 design leaves room for it. These items are not requirements yet. They get their own requirements when Phase 2 starts.
 
-1. **Page layout editor and styler (React).** The layout and styling of Tabs and of the Sections inside each Tab are designed in Phase 2. An Editor arranges the Sections of a Tab on a simple MUI `Grid`.
-   - A drop-down on each Section sets its width (for example a number of the 12 grid columns, per breakpoint).
-   - All Sections in one row have the same height.
-   - Each Section's content is shown in a raised ("3D") card whose look differs from the page background.
+1. **Page layout editor and styler (React).** Moved to its own requirements: `.kiro/specs/ssasr-single-image-and-layout/requirements.md`, Part B.
 2. **Header and left-navigation editor.** An Editor edits the header menu and the left navigation.
 3. **Left-nav items under header items.** The UI lets an Editor add left-navigation items under a header item, so that each header item owns its own left-navigation items. Each item links to a Page. The left navigation shown on a Page is the list of items under the header item that the Page belongs to.
 

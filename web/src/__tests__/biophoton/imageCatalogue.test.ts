@@ -5,7 +5,7 @@ import images, { imageCrops } from '../../data/biophoton/images';
 
 /** Content-gaps Req 13: the image catalogue. */
 
-const docsRoot = join(process.cwd(), '..'); // ssasr/ (project_docs sits next to ssasr-unified)
+const docsRoot = join(process.cwd(), '..', '..', 'ssasr'); // paid_projects/ssasr (project_docs); the tests run in ssasr-backend/web
 const hasDocs = existsSync(join(docsRoot, 'project_docs'));
 const stem = (path: string) => (path.split('/').pop() ?? '').replace(/\.[^.]+$/, '');
 

@@ -1,6 +1,6 @@
 # SSASR Backend: Project Structure
 
-Spring WebFlux and MySQL service that stores the SSASR website's pages, tabs, sections and images, and serves them to the React app in `../ssasr/ssasr-unified`. Editors manage content through the `/admin` screens of that React app.
+Spring WebFlux and MySQL service that stores the SSASR website's pages, tabs, sections and images, and serves them to the React app in `web/` (copied from `../ssasr/ssasr-unified`, which is now a reference copy). Editors manage content through the `/admin` screens of that React app.
 
 The spec is in `.kiro/specs/ssasr-backend/` (`requirements.md`, `design.md`, `tasks.md`). Read it before changing behaviour. If code and spec disagree, tell the owner and update the spec, not only the code.
 
@@ -40,7 +40,7 @@ src/main/resources/
   db/migration/   Flyway scripts V<n>__<name>.sql
   seed/           generated pages.json, media.json, media/ (do not edit by hand)
   application.yml, application-dev.yml, application-prod.yml
-tools/seed-generator/   Node and Playwright script that renders ssasr-unified and writes the seed files and report
+tools/seed-generator/   Node and Playwright script that renders web/ and writes the seed files and report
 ```
 
 Each feature package holds its controller, service, repository, entity and DTO classes. Controllers only map and validate. Services hold the rules.
@@ -53,7 +53,7 @@ Each feature package holds its controller, service, repository, entity and DTO c
 - Entities are mutable classes with `LocalDateTime` fields in UTC and a `Long version` (`@Version`) where the API uses optimistic locking. Services set timestamps from the injected `Clock` (`Times.now(clock)`). A failed `CHECK` (for example invalid JSON in a section body) surfaces as `DataAccessResourceFailureException` and ends as a 500; duplicate keys and broken foreign keys are `DataIntegrityViolationException` and end as 409.
 - Access rules live in `auth/SecurityConfig`. Endpoints go under `/api/v1/admin` (needs a token, and no pending password change). An endpoint outside it is open to everyone: add it to the public list in `EndpointSecurityTest` on purpose, and only as `GET` for content. Every `DELETE`, copyright change and `/admin/users` handler needs `@PreAuthorize("hasRole('ADMIN')")` (the test checks it). Get the signed-in user with `@AuthenticationPrincipal Jwt jwt` and `CurrentUser.of(jwt)`.
 - API tests extend `ApiTest` (a `MutableClock` to move time, `newUser`, `login`, `refresh`, `authed`). Send cookies with `WebTestClient...cookie(name, value)`: the mock transport ignores a raw `Cookie` header. The slice tests use `@WebBasicsTest` and `TestTokens` to build good and broken JWTs.
-- Section bodies: write with `RichTextService.validate(body)` and store `Valid.json()`, never the request text; read with `PublicBodyAssembler` (it removes images that are not cleared). To allow a new node type, change `RichTextSchema`, then the editor and the renderer in `ssasr-unified`, then regenerate `src/test/resources/richtext/editor-output.json` from the real editor so the validator test covers it. Claim terms are whole words (`patents` does not match `patent`); the list is the `ssasr.claim-terms` setting.
+- Section bodies: write with `RichTextService.validate(body)` and store `Valid.json()`, never the request text; read with `PublicBodyAssembler` (it removes images that are not cleared). To allow a new node type, change `RichTextSchema`, then the editor and the renderer in `web/`, then regenerate `src/test/resources/richtext/editor-output.json` from the real editor so the validator test covers it. Claim terms are whole words (`patents` does not match `patent`); the list is the `ssasr.claim-terms` setting.
 - Audit: call `AuditService.record(userId, action, entityType, entityId, detail)` for every change that Requirement 4.9 lists. Mask emails with `EmailMasker`. Never put a password, token or body in `detail`.
 - Database tests extend `MySqlIntegrationTest` (shared MySQL 8.4 container, Flyway schema, tables emptied before each test) and build data with `Fixtures`. A test that starts its own application must pass its settings as command-line arguments, because application.yml overrides builder defaults.
 - Parameterised queries only. No SQL built by joining strings.
@@ -66,16 +66,16 @@ Each feature package holds its controller, service, repository, entity and DTO c
 
 ## Content rules
 
-- **Rich text.** Section bodies are TipTap JSON only. The backend never stores or returns HTML. `RichTextSchema` is the single list of allowed nodes, marks and attributes. Headings are levels 3 and 4 only (the section heading is level 2, the page title is level 1). Links may use `https`, `http`, `mailto`, `tel` or a path starting with `/`. Image nodes carry only a `mediaId`. To allow a new node type, add it to `RichTextSchema`, to the editor in `ssasr-unified/src/admin/editor`, and to the renderer in `ssasr-unified/src/cms/richtext`, with tests for all three.
+- **Rich text.** Section bodies are TipTap JSON only. The backend never stores or returns HTML. `RichTextSchema` is the single list of allowed nodes, marks and attributes. Headings are levels 3 and 4 only (the section heading is level 2, the page title is level 1). Links may use `https`, `http`, `mailto`, `tel` or a path starting with `/`. Image nodes carry only a `mediaId`. To allow a new node type, add it to `RichTextSchema`, to the editor in `web/src/admin/editor`, and to the renderer in `web/src/cms/richtext`, with tests for all three.
 - **Claim control.** These terms need documented evidence before they appear in visitor text: diagnostic, clinical, commercial, validated, patent, breakthrough, revolutionary, AI-powered, non-invasive, early detection, investor return, guaranteed. The backend does not block them. It returns warnings on save, and publishing a page with warnings needs `acknowledgeClaims=true`. Do not add such wording to seed data, tests or examples.
 - **Images.** Every upload starts with `copyright_cleared=false`. Only an ADMIN can clear it. An uncleared image is never served to Visitors and is removed from public section bodies. A page cannot be published while an image in it lacks alt text.
 - **Public reads** return only PUBLISHED pages, visible tabs and visible sections, and never `updated_by`, `version`, audit data or internal notes. A DRAFT, ARCHIVED, LINK or unknown path returns 404 with no hint which.
-- **Seed text** is reproduced exactly as rendered by `ssasr-unified`. Never reword it. Items marked "verify" in the source data (for example ORCID values) and the open decisions in `../ssasr/ssasr-unified/.kiro/steering/open-decisions.md` are not changed by any task here. The seed never overwrites a page an Editor has changed.
+- **Seed text** is reproduced exactly as rendered by the website (`web/`, before that `ssasr-unified`). Never reword it. Items marked "verify" in the source data (for example ORCID values) and the open decisions in `.kiro/steering/open-decisions.md` are not changed by any task here. The seed never overwrites a page an Editor has changed.
 
-## Relationship to ssasr-unified
+## Relationship to the website (web/)
 
-- The backend has no build-time or run-time dependency on `ssasr-unified`. The seed generator reads and renders it, and does not change it.
-- Frontend work (CMS client, renderer, admin screens) is done in `ssasr/ssasr-unified` and follows that project's own steering: `ssasr/ssasr-unified/.kiro/steering/project-structure.md` and `fixes-workflow.md`. Do not apply one project's conventions to the other.
+- The website lives in `web/`, copied from `ssasr-unified` `36aaa3b`. `ssasr-unified` is a reference copy only: no changes there. The Maven build and `mvn verify` do not read `web/`; the seed generator renders it and does not change it.
+- Website work is done in `web/` and follows `web-project-structure.md` and `web-fixes-workflow.md` (included for files under `web/`). Do not apply the backend conventions to the website or the other way round.
 - The browser sees one origin: nginx serves the React app and proxies `/api/` to this service.
 - Reading requirement documents and images in any project folder goes through the `tools` project (`tools\.venv\Scripts\python tools\read_docs.py <file>`).
 
@@ -84,4 +84,4 @@ Each feature package holds its controller, service, repository, entity and DTO c
 - Do not commit or push unless the owner asks. One commit per top-level task when asked.
 - Do not build or redeploy Docker images for the owner unless asked.
 - Keep changes to what the task asks. Note anything else as a new item for the owner.
-- Phase 2 (layout editor and styler, header and left-nav editor, tab layout) has its own spec later. Do not start it from here.
+- The layout editor and styler (with tab layout) and the move to one application image are in `.kiro/specs/ssasr-single-image-and-layout` (requirements only, not yet approved). The header and left-nav editor is still Phase 2 and has its own spec later. Do not start either from here.

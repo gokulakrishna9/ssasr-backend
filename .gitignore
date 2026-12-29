@@ -1,6 +1,7 @@
 # Build output and local data
 target/
-data/
+# Local image directory of the dev profile (./data/images). Anchored, so web/src/data is not ignored.
+/data/
 *.log
 
 # Secrets and local settings: never commit
@@ -15,3 +16,12 @@ node_modules/
 
 # jqwik property-test database
 .jqwik-database
+
+# Website (web/): build output, caches and check reports
+web/dist/
+web/coverage/
+web/.vite/
+web/*.tsbuildinfo
+web/layout-report*.json
+web/cms-parity*.json
+web/test-results/
