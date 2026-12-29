@@ -18,7 +18,7 @@ Conventions for every task:
 
 ## Tasks
 
-- [ ] 1. Resolve the open technical checks (design, "Open Technical Checks")
+- [x] 1. Resolve the open technical checks (design, "Open Technical Checks")
   - [x] 1.1 Check `mui-tiptap` against MUI 5.18 and React 18
     - In a scratch branch of `ssasr-unified` (not committed), install `@tiptap/react`, `@tiptap/starter-kit` and `mui-tiptap` and render an editor inside the existing theme
     - Record the working versions, or the decision to build the toolbar from MUI components, in a short note at the end of `design.md`
@@ -184,13 +184,13 @@ Conventions for every task:
   - [x]* 7.6 Write the page, tab and section tests
     - All endpoints with 200, 400, 401, 403, 404 and 409; duplicate path; stale version for Page, Tab, Section, Media; cannot delete the last Tab; cannot archive a Page with Published children; claim warnings and `acknowledgeClaims`; missing alt text blocks publishing; deleting a Page removes Tabs and Sections; EDITOR cannot delete
     - _Requirements: 12.2, 12.3_
-  - [ ]* 7.7 Write property test: state changes
+  - [x]* 7.7 Write property test: state changes
     - **Property 6: Over any sequence of requested transitions, a Page ends in a state reachable only through the allowed transitions, and rejected requests leave it unchanged**
     - **Validates: Requirements 6.5**
-  - [ ]* 7.8 Write property test: reordering
+  - [x]* 7.8 Write property test: reordering
     - **Property 7: A successful reorder yields a permutation of the same IDs with strictly increasing `sort_order`, and a list that is not the current set is rejected**
     - **Validates: Requirements 6.1**
-  - [ ]* 7.9 Write property test: path validation
+  - [x]* 7.9 Write property test: path validation
     - **Property 8: A path is accepted exactly when it matches the allowed pattern and length**
     - **Validates: Requirements 6.3**
 
@@ -328,17 +328,17 @@ Conventions for every task:
     - A short part that points to this spec and states the precedence (Part 5 adds the backend and does not change Parts 1 to 4)
     - _Requirements: 13.4_
 
-- [ ] 15. Final checks
-  - [ ] 15.1 Switch on and meet the quality gates
+- [x] 15. Final checks
+  - [x] 15.1 Switch on and meet the quality gates
     - JaCoCo rule at 80% line coverage on `page`, `auth` and `richtext`; dependency vulnerability check in the build (no known critical issue, or each exception listed with its reason)
     - _Requirements: 11.2, 12.5_
-  - [ ] 15.2 Run the whole backend and frontend suites
+  - [x] 15.2 Run the whole backend and frontend suites
     - `mvn verify`; in `ssasr-unified`: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm run layout:check`
     - _Requirements: 1.6, 10.5_
-  - [ ] 15.3 Check the security rules end to end
+  - [x] 15.3 Check the security rules end to end
     - Walk through Requirement 11 against a running stack: CORS from an unknown origin, a `javascript:` link, an uncleared image, an Editor deleting, a locked account, a 500 without stack trace, weak secret in `prod`
     - _Requirements: 11.1 to 11.8_
-  - [ ] 15.4 Ensure all tests pass and report to the owner
+  - [x] 15.4 Ensure all tests pass and report to the owner
     - Report the seed report items that need decisions, the open questions Q1 to Q6 in `requirements.md`, and the 13 open content decisions in `open-decisions.md`
     - Ask the owner if questions arise
 

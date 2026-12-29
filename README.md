@@ -37,7 +37,8 @@ The `dev` profile accepts browser requests from the Vite dev server (`http://loc
 
 | Command | What it does |
 |---|---|
-| `mvn verify` | Compile, run all tests (the database tests start MySQL 8.4 with Docker), build `target/ssasr-backend.jar`, write the coverage report to `target/site/jacoco` |
+| `mvn verify` | Compile, run all tests (the database tests start MySQL 8.4 with Docker), build `target/ssasr-backend.jar`, write the coverage report to `target/site/jacoco`. Fails when line coverage of the `page`, `auth` or `richtext` package is under 80% |
+| `mvn verify -Pvuln-check` | The same, plus the dependency vulnerability check: writes the SBOM of the runtime dependencies (`target/classes/META-INF/sbom/application.cdx.json`) and checks it with OSV-Scanner (Docker image `ghcr.io/google/osv-scanner`) against osv.dev. Any known vulnerability fails the build unless `osv-scanner.toml` lists it with a reason. Needs network access. Run it before each release |
 | `mvn spring-boot:run` | Run the application (set the profile and the database variables as above) |
 | `docker compose up --build` | MySQL and the backend in containers |
 

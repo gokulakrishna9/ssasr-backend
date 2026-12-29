@@ -18,7 +18,8 @@ Run from this folder.
 
 | Command | Purpose |
 |---|---|
-| `mvn verify` | Compile, run all tests, build the jar |
+| `mvn verify` | Compile, run all tests, build the jar; fails under 80% line coverage on `page`, `auth`, `richtext` |
+| `mvn verify -Pvuln-check` | Also check the runtime dependencies for known vulnerabilities (OSV-Scanner in Docker, needs network); exceptions with reasons go in `osv-scanner.toml` |
 | `mvn spring-boot:run` | Run with the `dev` profile (needs MySQL, for example from `docker compose up mysql`) |
 | `docker compose up` | MySQL 8.4 and the backend for local development |
 

@@ -1,0 +1,10 @@
+# Exceptions for the dependency vulnerability check (mvn verify -Pvuln-check, see README "Commands").
+# The check fails on any known vulnerability in the runtime dependencies. A finding may be listed here only with
+# the reason it does not affect this application and a date to look at it again, for example:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-31
+# reason = "Only affects feature X, which this application does not use."
+#
+# No exceptions at present.
