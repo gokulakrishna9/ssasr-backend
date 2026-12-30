@@ -18,6 +18,10 @@ import { siteLabel } from './labels';
 import { PATH_RULE } from './NewPageDialog';
 import ParentSelect from './ParentSelect';
 
+import { TAB_STYLES } from '../../cms/layout/types';
+import type { TabStyle } from '../../cms/layout/types';
+
+const tabStyleLabel: Record<TabStyle, string> = { STANDARD: 'Standard tabs (as today)', PILLS: 'Rounded buttons', SIDE: 'Side tabs (left of the text)' };
 interface Form {
   site: Site;
   path: string;
@@ -28,6 +32,7 @@ interface Form {
   showInMenu: boolean;
   sortOrder: number;
   metaDescription: string;
+  tabStyle: TabStyle;
 }
 
 const formOf = (p: PageView): Form => ({
@@ -40,6 +45,7 @@ const formOf = (p: PageView): Form => ({
   showInMenu: p.showInMenu,
   sortOrder: p.sortOrder,
   metaDescription: p.metaDescription ?? '',
+  tabStyle: p.tabStyle ?? 'STANDARD',
 });
 
 /** The page fields (Requirement 9.4) with their own Save and `version`. */
@@ -65,6 +71,7 @@ export default function PageForm({ page, onDirty, onSaved }: { page: PageView; o
         showInMenu: form.showInMenu,
         sortOrder: form.sortOrder,
         metaDescription: form.metaDescription.trim() || null,
+        tabStyle: form.tabStyle,
       }),
     onSuccess: (c) => onSaved(c.warnings),
     onError: (e) => {
@@ -119,6 +126,17 @@ export default function PageForm({ page, onDirty, onSaved }: { page: PageView; o
         <Grid item xs={12} md={6}>
           <FormControlLabel control={<Switch checked={form.showInMenu} onChange={(e) => set({ showInMenu: e.target.checked })} />} label="Show in the menu" />
         </Grid>
+        {page.kind === 'CONTENT' && (
+          <Grid item xs={12} md={6}>
+            <TextField select label="Tab bar style" value={form.tabStyle} onChange={(e) => set({ tabStyle: e.target.value as TabStyle })} fullWidth helperText="Shown when the page has more than one visible tab. Side tabs move above the text on phones.">
+              {TAB_STYLES.map((s) => (
+                <MenuItem key={s} value={s}>
+                  {tabStyleLabel[s]}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+        )}
         {page.kind !== 'LINK' && (
           <Grid item xs={12}>
             <TextField label="Description for search engines" value={form.metaDescription} onChange={(e) => set({ metaDescription: e.target.value })} fullWidth multiline minRows={2} inputProps={{ maxLength: 300 }} error={Boolean(f.metaDescription)} helperText={f.metaDescription ?? `${form.metaDescription.length} of 300 characters`} />

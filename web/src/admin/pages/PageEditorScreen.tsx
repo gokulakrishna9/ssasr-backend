@@ -10,7 +10,6 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
-import { cmsTextShown } from '../../cms/builtInLayout';
 import { changeState, deletePage, getPage } from '../api/endpoints';
 import type { StateAction } from '../api/endpoints';
 import type { ClaimWarning } from '../api/types';
@@ -22,6 +21,7 @@ import type { SectionDraft } from './drafts';
 import { fieldLabel, kindLabel, siteLabel, stateColor, stateLabel } from './labels';
 import PageForm from './PageForm';
 import { actionsFor } from './PagesListScreen';
+import BuiltInLayoutPanel from './BuiltInLayoutPanel';
 import PagePreview from './PagePreview';
 import PublishDialog from './PublishDialog';
 import TabsEditor from './TabsEditor';
@@ -120,12 +120,7 @@ export default function PageEditorScreen() {
       {act.isError && <Alert severity="error">{messageOf(act.error)}</Alert>}
       {remove.isError && <Alert severity="error">{messageOf(remove.error)}</Alert>}
       {dirty && <Alert severity="info">You have changes that are not saved. Each section and the page fields have their own Save button.</Alert>}
-      {page.kind === 'CONTENT' && !cmsTextShown(page.path) && (
-        <Alert severity="warning">
-          Edits on this page are saved, but the website keeps showing the built-in layout and text of this page until the layout
-          editor of Phase 2 is ready. Its sections would not fit the page's current layout yet.
-        </Alert>
-      )}
+      <BuiltInLayoutPanel page={page} isAdmin={isAdmin} onChanged={reload} />
       {shownWarnings.length > 0 && (
         <Alert severity="warning">
           Terms that need documented evidence before visitors see them: {shownWarnings.map((w) => `"${w.term}" in ${fieldLabel[w.field] ?? w.field}`).join(', ')}. Publishing asks for confirmation.
@@ -140,7 +135,7 @@ export default function PageEditorScreen() {
         }}
       />
       {page.kind === 'CONTENT' ? (
-        <TabsEditor pageId={page.id} tabs={tabs} onDraft={onDraft} onChanged={reload} />
+        <TabsEditor pageId={page.id} pagePath={page.path} tabs={tabs} onDraft={onDraft} onChanged={reload} />
       ) : (
         <Typography color="text.secondary">
           {page.kind === 'GROUP' ? 'A menu group has no text. Visitors who open it go to its first published sub-page.' : 'A menu link has no page of its own. The menu entry opens the link target.'}

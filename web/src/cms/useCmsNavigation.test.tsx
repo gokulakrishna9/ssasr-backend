@@ -17,11 +17,13 @@ const api: CmsNavNode[] = [
 ];
 
 describe('mapNavigation', () => {
-  it('gives the shape SiteHeader and LeftNav use: a LINK goes to its target, only BioPhoton gets an activePrefix', () => {
+  // Updated in place for the layout spec (Requirement 17.1): two levels; a third level from a backend that has not
+  // converted its sub-pages to Tabs yet is left out.
+  it('gives the shape SiteHeader and LeftNav use: a LINK goes to its target, only BioPhoton gets an activePrefix, two levels', () => {
     expect(mapNavigation(api)).toEqual([
       { label: 'Home', path: '/' },
       { label: 'Research', path: '/current-research', subItems: [{ label: 'Research Projects', path: '/research-projects' }, { label: 'Study of UPE', path: '/current-research' }] },
-      { label: 'BioPhoton', path: '/biophoton', activePrefix: '/biophoton', subItems: [{ label: 'About', path: '/biophoton/about', subItems: [{ label: 'History', path: '/biophoton/about/history' }] }] },
+      { label: 'BioPhoton', path: '/biophoton', activePrefix: '/biophoton', subItems: [{ label: 'About', path: '/biophoton/about' }] },
       { label: 'Contact', path: '/contact' },
     ]);
   });

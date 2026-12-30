@@ -47,10 +47,11 @@ public class PageService {
   private final TransactionalOperator tx;
   private final Clock clock;
   private final NavigationService navigation;
+  private final SectionClaims sectionClaims;
 
   public PageService(PageRepository pages, PageSearchRepository search, PageTabRepository tabs,
       PageSectionRepository sections, SectionMediaRepository usage, MediaRepository media, ClaimScanner claims,
-      AuditService audit, TransactionalOperator tx, Clock clock, NavigationService navigation) {
+      AuditService audit, TransactionalOperator tx, Clock clock, NavigationService navigation, SectionClaims sectionClaims) {
     this.pages = pages;
     this.search = search;
     this.tabs = tabs;
@@ -62,6 +63,7 @@ public class PageService {
     this.tx = tx;
     this.clock = clock;
     this.navigation = navigation;
+    this.sectionClaims = sectionClaims;
   }
 
   // ---- read ----
@@ -113,6 +115,7 @@ public class PageService {
       page.setUpdatedAt(now);
       page.setUpdatedBy(actorId);
       return checkParent(null, request.parentId())
+          .then(checkDepth(null, request.parentId(), kind))
           .then(checkPathFree(path, null))
           .then(tx.transactional(Mono.defer(() -> insert(page, now, actorId))))
           .flatMap(saved -> audit.record(actorId, AuditActions.CREATE, AuditActions.PAGE, saved.getId(),
@@ -151,6 +154,7 @@ public class PageService {
       Versions.require(page.getVersion(), request.version());
       String path = page.getKind() == PageKind.LINK ? page.getPath() : requirePath(request.path(), request.linkTarget());
       String linkTarget = page.getKind() == PageKind.LINK ? requireLinkTarget(request.linkTarget()) : null;
+      Long oldParent = page.getParentId();
       List<String> changed = new ArrayList<>();
       change(changed, "site", page.getSite(), request.site(), page::setSite);
       change(changed, "path", page.getPath(), path, page::setPath);
@@ -161,7 +165,12 @@ public class PageService {
       change(changed, "showInMenu", page.isShowInMenu(), request.showInMenu(), page::setShowInMenu);
       change(changed, "sortOrder", page.getSortOrder(), request.sortOrder(), page::setSortOrder);
       change(changed, "metaDescription", page.getMetaDescription(), clean(request.metaDescription()), page::setMetaDescription);
+      if (request.tabStyle() != null) {
+        change(changed, "tabStyle", page.getTabStyle(), request.tabStyle(), page::setTabStyle);
+      }
       return checkParent(id, request.parentId())
+          // Only a new parent is checked, so a page of a tree from before the depth rule can still be edited.
+          .then(Objects.equals(oldParent, request.parentId()) ? Mono.<Void>empty() : checkDepth(id, request.parentId(), page.getKind()))
           .then(checkPathFree(path, id))
           .then(Mono.defer(() -> {
             if (changed.isEmpty()) {
@@ -173,6 +182,25 @@ public class PageService {
                 saved.getId(), "changed " + String.join(", ", changed)).thenReturn(saved));
           }));
     }).flatMap(this::changeResponse).doOnSuccess(response -> navigation.invalidate());
+  }
+
+  // ---- built-in layout ----
+
+  public Mono<PageChangeResponse> setBuiltInLayout(long id, BuiltInLayoutRequest request, long actorId) {
+    return find(id).flatMap(page -> {
+      Versions.require(page.getVersion(), request.version());
+      if (!request.enabled() && BuiltInLayout.isInterleaved(page.getPath())) {
+        return Mono.<Page>error(new ConflictException("This page mixes text and code-driven parts and keeps its built-in layout."));
+      }
+      if (page.isBuiltInLayout() == request.enabled()) {
+        return Mono.just(page);
+      }
+      page.setBuiltInLayout(request.enabled());
+      page.setUpdatedAt(Times.now(clock));
+      page.setUpdatedBy(actorId);
+      return pages.save(page).flatMap(saved -> audit.record(actorId, AuditActions.UPDATE, AuditActions.PAGE, saved.getId(),
+          "built-in layout " + (request.enabled() ? "on" : "off")).thenReturn(saved));
+    }).flatMap(this::changeResponse);
   }
 
   // ---- state ----
@@ -258,7 +286,7 @@ public class PageService {
     return visible.map(list -> {
       List<ClaimWarning> found = new ArrayList<>(claims.scanTitle(page.getTitle()));
       for (PageSection s : list) {
-        found.addAll(claims.scanSection(s.getId(), s.getHeading(), SectionView.parseBody(s.getBody())));
+        found.addAll(sectionClaims.scan(s));
       }
       return found;
     });
@@ -279,6 +307,20 @@ public class PageService {
         .then();
   }
 
+  /**
+   * The menu has two levels (layout spec, Requirement 17.2): a page may only be placed below a top-level page, a page
+   * that has sub-pages may not be placed below any page, and a menu group stays at the top level.
+   */
+  private Mono<Void> checkDepth(Long pageId, Long parentId, PageKind kind) {
+    if (parentId == null) {
+      return Mono.empty();
+    }
+    Mono<Boolean> hasChildren = pageId == null ? Mono.just(false) : pages.existsByParentId(pageId);
+    return pages.findById(parentId).zipWith(hasChildren).flatMap(t -> DepthRule
+        .refusal(kind, t.getT1().getTitle(), t.getT1().getParentId() == null, t.getT2())
+        .map(reason -> Mono.<Void>error(InvalidRequestException.of("parentId", reason)))
+        .orElse(Mono.empty()));
+  }
   /** A parent exists, is not a LINK, and is not the page itself or one of its descendants. */
   private Mono<Void> checkParent(Long pageId, Long parentId) {
     return parentId == null ? Mono.empty() : walkUp(pageId, parentId, 0);

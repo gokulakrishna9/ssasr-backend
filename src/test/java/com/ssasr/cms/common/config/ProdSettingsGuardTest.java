@@ -23,12 +23,21 @@ class ProdSettingsGuardTest {
     return new SsasrProperties(
         new SsasrProperties.Jwt(secret, null, null), "./data/images", origins, List.of(),
         new SsasrProperties.Login(5, 15), new SsasrProperties.Seed(false),
-        new SsasrProperties.BootstrapAdmin(null, null), new SsasrProperties.Security(true, secureCookies, bcrypt));
+        new SsasrProperties.BootstrapAdmin(null, null), new SsasrProperties.Security(true, secureCookies, bcrypt), new SsasrProperties.Web(null));
   }
 
   @Test
-  void acceptsAStrongSecretAndExplicitOrigins() {
-    assertThatCode(() -> ProdSettingsGuard.validate(props(STRONG, List.of("https://ssasr.org")))).doesNotThrowAnyException();
+  void acceptsAStrongSecretAndNoOtherOrigin() {
+    assertThatCode(() -> ProdSettingsGuard.validate(props(STRONG, List.of()))).doesNotThrowAnyException();
+    // An empty SSASR_ALLOWED_ORIGINS binds to an empty string; that is no origin either.
+    assertThatCode(() -> ProdSettingsGuard.validate(props(STRONG, List.of("")))).doesNotThrowAnyException();
+  }
+
+  /** Spec ssasr-single-image-and-layout, Requirement 4.6: one origin, so no cross-origin access at all in prod. */
+  @Test
+  void rejectsAnyAllowedOrigin() {
+    assertThatThrownBy(() -> ProdSettingsGuard.validate(props(STRONG, List.of("https://ssasr.org"))))
+        .hasMessageContaining("must be empty");
   }
 
   @Test
@@ -71,9 +80,9 @@ class ProdSettingsGuardTest {
   @Test
   void rejectsAWildcardOrigin() {
     assertThatThrownBy(() -> ProdSettingsGuard.validate(props(STRONG, List.of("https://ssasr.org", "*"))))
-        .hasMessageContaining("wildcard");
+        .hasMessageContaining("must be empty");
     assertThatThrownBy(() -> ProdSettingsGuard.validate(props(STRONG, List.of("https://*.example.org"))))
-        .hasMessageContaining("wildcard");
+        .hasMessageContaining("must be empty");
   }
 
   // ---- the guard is wired into the application context only in the prod profile ----

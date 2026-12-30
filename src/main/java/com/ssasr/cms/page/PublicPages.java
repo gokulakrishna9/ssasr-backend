@@ -44,18 +44,41 @@ public final class PublicPages {
         .toList();
   }
 
-  /** The public form of a CONTENT page. {@code bodies} maps a section id to its body after {@code PublicBodyAssembler}. */
+  /** The public form of a CONTENT page with text sections only. */
   public static PublicPage content(Page page, List<VisibleTab> tabs, Map<Long, JsonNode> bodies) {
+    return content(page, tabs, bodies, Map.of());
+  }
+
+  /**
+   * The public form of a CONTENT page. {@code bodies} maps a text section's id to its body after
+   * {@code PublicBodyAssembler}; {@code components} maps a component section's id to its configuration after
+   * {@code PublicComponentAssembler}. A component section without an entry is left out (layout spec, Requirement 11.6).
+   */
+  public static PublicPage content(Page page, List<VisibleTab> tabs, Map<Long, JsonNode> bodies, Map<Long, JsonNode> components) {
     List<PublicPage.PublicTab> publicTabs = tabs.stream().map(v -> new PublicPage.PublicTab(
-        v.tab().getSlug(), v.tab().getTitle(), v.tab().isHasCodeContent(),
-        v.sections().stream().map(s -> new PublicPage.PublicSection(
-            s.getId(), s.getPlacement(), s.getHeading(), bodies.get(s.getId()))).toList())).toList();
-    return new PublicPage(page.getId(), page.getPath(), page.getKind(), page.getTitle(), page.getMetaDescription(), null, publicTabs);
+        v.tab().getSlug(), v.tab().getTitle(), v.tab().isHasCodeContent(), v.tab().getPageTitle(), v.tab().isBuiltInLayout(),
+        v.sections().stream()
+            .filter(s -> s.getKind() != SectionKind.COMPONENT || components.get(s.getId()) != null)
+            .map(s -> s.getKind() == SectionKind.COMPONENT
+                ? new PublicPage.PublicSection(s.getId(), s.getPlacement(), s.getHeading(), null, publicLayout(s),
+                    SectionKind.COMPONENT, new PublicPage.PublicComponent(s.getComponentType(), components.get(s.getId())))
+                : new PublicPage.PublicSection(s.getId(), s.getPlacement(), s.getHeading(), bodies.get(s.getId()), publicLayout(s),
+                    null, null))
+            .toList())).toList();
+    return new PublicPage(page.getId(), page.getPath(), page.getKind(), page.getTitle(), page.getMetaDescription(), null,
+        page.getTabStyle(), page.isBuiltInLayout(), publicTabs);
+  }
+
+  /** The layout of a section for Visitors, or null for the default (it is left out of the answer). */
+  static SectionLayout publicLayout(PageSection s) {
+    SectionLayout layout = SectionLayout.of(s);
+    return layout.isDefault() ? null : layout;
   }
 
   /** The public form of a GROUP: no tabs, and the path to go to. */
   public static PublicPage group(Page page, String redirectTo) {
-    return new PublicPage(page.getId(), page.getPath(), page.getKind(), page.getTitle(), page.getMetaDescription(), redirectTo, List.of());
+    return new PublicPage(page.getId(), page.getPath(), page.getKind(), page.getTitle(), page.getMetaDescription(), redirectTo,
+        page.getTabStyle(), page.isBuiltInLayout(), List.of());
   }
 
   /** {@code W/"<id>-<epoch millis of updated_at>"}. Every change that alters the output moves {@code updated_at}. */

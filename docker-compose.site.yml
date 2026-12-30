@@ -1,37 +1,25 @@
-# The whole site on one origin: MySQL, the backend (prod profile) and the website (ssasr-unified with nginx).
+# The whole site: MySQL and one application container (the backend serving the website and the API on one origin).
 # It extends docker-compose.yml, so run both files together:
 #
 #   docker compose -f docker-compose.yml -f docker-compose.site.yml up -d --build
 #
-# Then open http://localhost:8080. nginx serves the website and proxies /api/ to the backend; the backend and MySQL
-# have no port on the host. On a server, put TLS in front of the web port (a host nginx, Caddy or a load balancer):
-# the refresh cookie is Secure, and browsers send it over plain http only to localhost.
+# Then open http://localhost:8080. Only the application has a port on the host; MySQL does not. On a server, put TLS
+# in front of that port (a host nginx, Caddy or a load balancer) and keep SSASR_WEB_BIND at 127.0.0.1: the refresh
+# cookie is Secure, and the backend trusts the proxy's X-Forwarded-Proto and X-Forwarded-Host (README, "TLS proxy").
 #
 # Needs in .env (see .env.example): SSASR_DB_PASSWORD, SSASR_DB_ROOT_PASSWORD, SSASR_JWT_SECRET, and for the first
 # start SSASR_BOOTSTRAP_ADMIN_EMAIL, SSASR_BOOTSTRAP_ADMIN_PASSWORD and SSASR_SEED=true (README, "First start").
-# The website is built from ../ssasr/ssasr-unified. The image gets its own name, so an image you built yourself
-# (for example ssasr-unified:latest) is not replaced.
 services:
   mysql:
     ports: !reset []
     restart: unless-stopped
 
+  # The backend of docker-compose.yml, now built with the website (Dockerfile) and run in the prod profile.
   backend:
+    image: ssasr-site
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SSASR_JWT_SECRET: ${SSASR_JWT_SECRET:?Set SSASR_JWT_SECRET in .env (at least 32 random bytes)}
-      # One origin: the browser talks only to nginx, so no cross-origin access is allowed.
-      SSASR_ALLOWED_ORIGINS: ""
-    ports: !reset []
-    restart: unless-stopped
-
-  web:
-    build: ../ssasr/ssasr-unified
-    image: ssasr-site-web
-    depends_on:
-      # started, not healthy: the website works without the backend (pages show their built-in content)
-      backend:
-        condition: service_started
-    ports:
+    ports: !override
       - "${SSASR_WEB_BIND:-127.0.0.1}:${SSASR_WEB_PORT:-8080}:8080"
     restart: unless-stopped

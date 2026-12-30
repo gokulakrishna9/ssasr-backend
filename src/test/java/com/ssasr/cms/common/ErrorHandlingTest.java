@@ -98,7 +98,8 @@ class ErrorHandlingTest {
 
   @Test
   void bodyOverTheLimitIs413() {
-    String big = "{\"name\":\"" + "a".repeat(300 * 1024) + "\"}";
+    // The JSON limit is 320 KB (room for a 256 KB component configuration, layout spec Requirement 11.5).
+    String big = "{\"name\":\"" + "a".repeat(400 * 1024) + "\"}";
     problem(web.post().uri("/api/v1/test/body").contentType(MediaType.APPLICATION_JSON).bodyValue(big).exchange(),
         HttpStatus.CONTENT_TOO_LARGE);
   }

@@ -49,12 +49,8 @@ describe('routing', () => {
     const flatten = (items: NavItem[]): NavItem[] => items.flatMap((i) => [i, ...flatten(i.subItems ?? [])]);
     for (const { path } of flatten(navigationData)) {
       const router = renderAt(path);
-      // BioPhoton section roots redirect to their first sub-page.
-      if (/^\/biophoton\/[^/]+$/.test(path)) {
-        expect(router.state.location.pathname.startsWith(path + '/')).toBe(true);
-      } else {
-        expect(router.state.location.pathname).toBe(path);
-      }
+      // BioPhoton section pages are pages of their own now; their former sub-pages are Tabs (Requirement 17.5).
+      expect(router.state.location.pathname).toBe(path);
       expect(notFound()).toBeNull();
       cleanup();
     }
@@ -104,13 +100,23 @@ describe('routing', () => {
     (from, to) => {
       for (const start of [from, from.replace(/\/$/, '')]) {
         const router = renderAt(start);
-        // Legacy paths identical to a new route render in place (trailing slash is tolerated).
-        expect(router.state.location.pathname.replace(/\/$/, '')).toBe(to);
+        // Legacy paths identical to a new route render in place (trailing slash is tolerated). A former BioPhoton
+        // sub-page leads to its Tab, `?tab=<slug>` (Requirement 17.9).
+        expect(router.state.location.pathname.replace(/\/$/, '') + router.state.location.search).toBe(to);
         expect(notFound()).toBeNull();
         cleanup();
       }
     },
   );
+
+  it('redirects each of the 54 former BioPhoton sub-pages to a Tab of its section page (Requirement 17.9)', () => {
+    const tabs = legacyRedirects.filter((r) => r.to.includes('?tab='));
+    expect(tabs).toHaveLength(54);
+    for (const { from, to } of tabs) {
+      expect(from).toMatch(/^\/biophoton\/[^/]+\/[^/]+$/);
+      expect(to).toBe(`${from.slice(0, from.lastIndexOf('/'))}?tab=${from.slice(from.lastIndexOf('/') + 1)}`);
+    }
+  });
 
   it('maps the unresolved menu item to /current-research', () => {
     const router = renderAt('/study-of-ultraweak-photon-emission-from-plant-under-abiotic-stresses/');

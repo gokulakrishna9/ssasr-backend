@@ -5,8 +5,9 @@ import fc from 'fast-check';
 import { renderApp } from './helpers/router';
 import biophotonSections from '../data/biophoton/navigation';
 
-// Every page route (no redirects, no home pages): the main-app pages and every BioPhoton sub-page.
-// The BioPhoton paths come from the navigation data, so a new page is covered automatically.
+// Every page route (no redirects, no home pages): the main-app pages and every Tab of the BioPhoton section pages,
+// which were the sub-pages (layout spec, Requirement 17.5). The BioPhoton addresses come from the navigation data, so
+// a new Tab is covered automatically.
 const mainPaths = [
   '/about',
   '/members',
@@ -20,7 +21,8 @@ const mainPaths = [
   '/gallery',
   '/contact',
 ];
-const biophotonPaths = biophotonSections.flatMap((s) => s.items.map((i) => i.path));
+const biophotonPaths = biophotonSections.flatMap((s) => s.items.map((i) => `${s.path}?tab=${i.path.slice(i.path.lastIndexOf('/') + 1)}`));
+const address = (location: { pathname: string; search: string }) => location.pathname + location.search;
 const pagePaths = [...mainPaths, ...biophotonPaths];
 
 afterEach(() => {
@@ -31,7 +33,7 @@ afterEach(() => {
 const buttons = () => screen.queryAllByTestId('back-button');
 
 describe('Back button over every route', () => {
-  it('covers the main-app pages and all BioPhoton sub-pages', () => {
+  it('covers the main-app pages and all BioPhoton Tabs', () => {
     if (pagePaths.length < 11 + 40) throw new Error(`expected many routes, got ${pagePaths.length}`);
   });
 
@@ -51,7 +53,7 @@ describe('Back button over every route', () => {
       fc.asyncProperty(fc.constantFrom(...pagePaths), async (path) => {
         cleanup();
         const { router } = await renderApp(path, { direct: false });
-        if (router.state.location.pathname !== path) return false;
+        if (address(router.state.location) !== path) return false;
         if (buttons().length !== 1) return false;
         await userEvent.click(buttons()[0]);
         await waitFor(() => {

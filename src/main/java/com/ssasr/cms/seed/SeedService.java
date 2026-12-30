@@ -8,6 +8,7 @@ import com.ssasr.cms.media.Media;
 import com.ssasr.cms.media.MediaRepository;
 import com.ssasr.cms.media.MediaStorage;
 import com.ssasr.cms.page.NavigationService;
+import com.ssasr.cms.page.BuiltInLayout;
 import com.ssasr.cms.page.Page;
 import com.ssasr.cms.page.PageKind;
 import com.ssasr.cms.page.PagePaths;
@@ -154,6 +155,9 @@ public class SeedService {
 
   // ---- pages ----
 
+  /** Marks a seed page that exists as a tab now (its sub-page was converted); no page id. */
+  private static final Long CONVERTED = -1L;
+
   private Mono<Void> seedPage(SeedModel.SeedPage seed, Map<String, Long> pageIds, Map<String, Long> mediaIds,
       AtomicInteger created, AtomicInteger skipped) {
     Long parentId;
@@ -171,9 +175,15 @@ public class SeedService {
         ? pages.findByParentIdOrderBySortOrderAscIdAsc(parentId)
             .filter(p -> p.getKind() == PageKind.LINK && seed.menuLabel().equals(p.getMenuLabel()))
             .next().map(Page::getId)
-        : pages.findByPath(seed.path()).map(Page::getId);
+        : pages.findByPath(seed.path()).map(Page::getId)
+            // A sub-page that NavigationFlattener turned into a tab (layout spec, Requirement 17.7) is not created again.
+            .switchIfEmpty(tabs.existsByLegacyPath(seed.path()).flatMap(converted -> converted ? Mono.just(CONVERTED) : Mono.<Long>empty()));
     return existing
         .doOnNext(id -> {
+          if (CONVERTED.equals(id)) {
+            skipped.incrementAndGet();
+            return;
+          }
           pageIds.put(key, id);
           if (!link) {
             pageIds.put(seed.path(), id);
@@ -237,6 +247,8 @@ public class SeedService {
     page.setSortOrder(seed.sortOrder());
     page.setMetaDescription(seed.metaDescription());
     page.setState(PageState.PUBLISHED);
+    // Pages laid out in code keep their built-in layout until an ADMIN switches it off (layout spec, Requirement 14).
+    page.setBuiltInLayout(kind == PageKind.CONTENT && BuiltInLayout.startsBuiltIn(seed.path()));
     page.setCreatedAt(now);
     page.setUpdatedAt(now);
     return pages.save(page)

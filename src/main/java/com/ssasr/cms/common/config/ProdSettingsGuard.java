@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Refuses to start in the {@code prod} profile with unsafe settings (Requirement 11.1 and 11.4):
- * a JWT secret shorter than 32 bytes or the development default, a wildcard CORS origin, cookies that are not
- * Secure, or a BCrypt cost below 10.
+ * a JWT secret shorter than 32 bytes or the development default, any allowed CORS origin (the website and the API
+ * share one origin), cookies that are not Secure, or a BCrypt cost below 10.
  */
 @Component
 @Profile("prod")
@@ -36,10 +36,11 @@ public class ProdSettingsGuard {
     if (properties.security().bcryptStrength() < MIN_BCRYPT_STRENGTH) {
       throw new IllegalStateException("ssasr.security.bcrypt-strength must be at least " + MIN_BCRYPT_STRENGTH + " in the prod profile");
     }
-    for (String origin : properties.allowedOrigins()) {
-      if (origin.contains("*")) {
-        throw new IllegalStateException("SSASR_ALLOWED_ORIGINS must list explicit origins, not a wildcard, in the prod profile");
-      }
+    // The backend serves the website and the API on one origin, so no other origin may call the API
+    // (spec ssasr-single-image-and-layout, Requirement 4.6). This also rules out wildcards.
+    if (properties.allowedOrigins().stream().anyMatch(origin -> origin != null && !origin.isBlank())) {
+      throw new IllegalStateException(
+          "SSASR_ALLOWED_ORIGINS must be empty in the prod profile: the website and the API share one origin");
     }
   }
 }

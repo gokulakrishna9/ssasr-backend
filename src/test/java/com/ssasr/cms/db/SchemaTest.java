@@ -48,11 +48,11 @@ class SchemaTest extends MySqlIntegrationTest {
   // ---- structure ----
 
   @Test
-  void flywayAppliedFourMigrationsInOrderAndAllSucceeded() {
+  void flywayAppliedEveryMigrationInOrderAndAllSucceeded() {
     List<String> rows = db.sql("SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank")
         .map(r -> r.get("version", String.class) + ":" + r.get("success", Boolean.class))
         .all().collectList().block();
-    assertThat(rows).containsExactly("1:true", "2:true", "3:true", "4:true");
+    assertThat(rows).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true", "8:true");
   }
 
   @Test

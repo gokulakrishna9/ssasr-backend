@@ -41,8 +41,8 @@ export default function GalleryPage() {
         </Typography>
         <Grid container spacing={{ xs: 2, md: 3 }}>
           {videos.map((video) => (
-            <Grid item key={video.src} xs={12} md={6} xl={4}>
-              <VideoPlayer src={video.src} title={video.title} sx={{ my: 0 }} />
+            <Grid item key={video.mediaKey} xs={12} md={6} xl={4}>
+              <VideoPlayer title={video.title} sx={{ my: 0 }} />
             </Grid>
           ))}
         </Grid>

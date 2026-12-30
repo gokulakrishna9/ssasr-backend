@@ -15,4 +15,6 @@ public record UpdatePageRequest(
     @NotBlank @Size(max = 200) String menuLabel,
     @NotNull Boolean showInMenu,
     @NotNull Integer sortOrder,
-    @Size(max = 300) String metaDescription) {}
+    @Size(max = 300) String metaDescription,
+    /** The look of the tab bar; without it the stored style stays. */
+    TabStyle tabStyle) {}

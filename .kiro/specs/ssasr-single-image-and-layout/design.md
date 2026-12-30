@@ -88,6 +88,15 @@ The checks are pure string and path operations; `Files.exists` and `toRealPath` 
 
 **`index.html`** (`IndexHtml`). Read once at start-up into a string. Vite writes the placeholder `__CSP_NONCE__` into the nonce attribute of every `<script>`, `<link rel="modulepreload">`, `<link rel="stylesheet">` and `<style>` it emits, and into `<meta property="csp-nonce" nonce="__CSP_NONCE__">` (Vite `html.cspNonce`, available since Vite 5.2; the project has 5.4). Each response replaces every placeholder with a new nonce: 16 bytes from `SecureRandom`, Base64. Start-up fails when `index.html` has no placeholder, so a build without the setting cannot go live without its styles.
 
+**As built (task 2).**
+
+- `com.ssasr.cms.site`: `WebsitePaths` (pure path rules: raw-path checks, decoded segment checks, the asset folders, the cache rule), `IndexHtml` (template and nonce), `WebsiteFiles` (start-up check, look-ups on `boundedElastic`, `isIndex` so `/index.html` and, on Windows, `/INDEX.HTML` are always rendered and never sent as the raw template), `WebsiteRouter` (`/healthz` and the website route). Segments that end in a dot or a space, and `:`, are refused as well, because Windows would open another file for them.
+- Spring Security's request firewall answers many malformed paths with 400 before the router sees them (`..`, `./`, `//`, `%2F`, `%5C`, `%00`, CR/LF). The router's own checks answer the rest with 404. Requirement 2.6 allows both; the tests accept both and check that neither returns a file or the page. The property test drives the router without the firewall, so it tests the website checks on their own.
+- `index.html` needs the nonce placeholder, or the backend serves the API only. Until task 3.1 sets `html.cspNonce`, the real `web/dist` is therefore not served; the tests use a small build with the placeholder (`TestWebsite`).
+- A symbolic link that leads out of the folder is treated as missing. The test for it is skipped where the account may not create links (Windows without developer mode); the check itself (`toRealPath` inside the folder) does not depend on it.
+- Until task 3.2, website responses carry Spring Security's default `X-Frame-Options: DENY`; task 3.2 sets `SAMEORIGIN` and the policy.
+- Compression and `HEAD` are checked on a real Netty server (`WebsiteServerTest`), because the `@WebFluxTest` client does not go through the server.
+
 ### Caching and compression (Requirement 3)
 
 | Path | `Cache-Control` | Validators |
@@ -130,6 +139,16 @@ React sets `style` props through the CSSOM, which the policy allows. A library t
 - The request's own origin is scheme, host and port as the browser sees them. Behind the TLS proxy the container sees `http`, so `prod` sets `server.forward-headers-strategy: framework`, and Spring applies `X-Forwarded-Proto` and `X-Forwarded-Host`. This is safe because the container port is bound to `127.0.0.1` and only the proxy reaches it; the README says so, with the two header lines for nginx and Caddy.
 
 **Development** (Requirement 4.10). The Vite dev server sends no policy, and the `dev` profile keeps the Vite origins for CORS. The policy exists only where the Backend serves the website, which in practice is the image.
+
+**As built (task 3).**
+
+- Vite writes the placeholder into four tags of `dist/index.html`: the module script, the stylesheet link, `<meta property="csp-nonce">`, and the JSON-LD block (harmless: it is data, and `script-src` has no nonce, so the nonce gives it nothing). `web/src/theme/emotionCache.ts` reads the nonce from the meta tag and `main.tsx` wraps the app in `CacheProvider`; `@emotion/cache` is now a direct dependency (it was only transitive).
+- The browser check found one kind of violation: Vite inlines files under 4 KB as `data:` URIs, which included eight Fontsource font subsets, blocked by `font-src 'self'`. `build.assetsInlineLimit` now never inlines fonts; the policy is unchanged. No library needed inline `style` attributes, so the fallback of Requirement 4.3 (`style-src-attr 'unsafe-inline'`) is not used.
+- `X-Frame-Options: SAMEORIGIN` is set in Spring Security for every response (it would otherwise send `DENY` and could win over the website filter), and again by `WebsiteHeadersFilter` on website responses.
+- `CrossSiteWriteFilter` runs right after `CorrelationIdFilter`. A listed development origin passes before the `Sec-Fetch-Site` check, because `localhost:5173` to `localhost:8080` is same-site, not cross-site, but other tools may report it differently. In `prod` the list is empty (the guard refuses anything else), so only the request's own origin passes.
+- `docker-compose.site.yml` keeps the service name `backend` from `docker-compose.yml` (it extends that file), now with `image: ssasr-site` and the host port; there is no separate `app` service.
+- `web/scripts/csp-check.mjs` was run against the prod jar with a throwaway MySQL and a generated ADMIN (removed afterwards): 73 pages (every public route, the not-found page, sign-in, and signed in: pages, media, users and the page editor with TipTap), no violations. Without `SSASR_CSP_EMAIL` and `SSASR_CSP_PASSWORD` it checks the public pages and the sign-in page only.
+- `/favicon.ico` is not in the build, so it gets the SPA page, as it did with nginx. Adding a favicon is a content change for the owner.
 
 ### Configuration and start-up (Requirements 5 and 6)
 
@@ -187,6 +206,16 @@ ALTER TABLE page
 The defaults are D17, so every existing Section and Page keeps its look (Requirement 8.2 and 8.3).
 
 **API.** Admin and public section views gain `layout: { xs, sm, md, lg, newRow, cardStyle }`. Create and update requests accept an optional `layout`; on update, a missing `layout` keeps the stored one, so today's admin screens and tests keep working. The page view gains `tabStyle` and `builtInLayout`; `UpdatePageRequest` gains an optional `tabStyle`. Bean validation checks 1 to 12, and the enums refuse unknown names, so a wrong value is a 400 with the field (Requirement 8.4). Version checks, audit (`detail` names the changed fields, for example "layout"), and `pages.touch` are the existing code paths (Requirement 8.5). The public view leaves `layout` out when all fields have their defaults (Requirement 8.6).
+
+**As built (task 5).**
+
+- `SectionLayout` (record with bean validation: 1 to 12, `newRow` and `cardStyle` required when a layout is sent) is stored in six columns of `page_section`; `SectionView` always carries it, `PublicSection` only when it is not `SectionLayout.DEFAULT`. On update a missing `layout` keeps the stored one, a sent one is compared with the stored one, and the audit detail names `layout`. `UpdatePageRequest.tabStyle` is optional in the same way. A wrong width or a missing field is a 400 with `layout.<field>` in `errors`; an unknown enum name is a 400 from the JSON reader.
+- "PLAIN, no card, as today": today every section is already a `ContentCard` (the theme's card), so `PLAIN` keeps exactly that card, and `RAISED`, `OUTLINED` and `TINTED` change its shadow, border or surface (`web/src/cms/layout/cardStyles.ts`). The raised surface is a light tint of the secondary colour, so it always differs from the page background.
+- `SectionGrid` draws a list whose sections all have the default layout as before (no grid), so every existing page keeps its measured height; only a list with at least one non-default layout becomes a grid. Each placement (TOP, BOTTOM) is its own grid. The cells carry `data-section-cell` and `data-card-style`, the line breaks `data-row-break`, for tests.
+- `CmsPageRoute` now asks the API for every path while the CMS is on, and the answer's `builtInLayout` decides. A path in `builtInLayoutPaths` shows its built-in page at once (no skeleton) while it asks, and also when the answer is a 404 or does not come; any page the answer marks built-in shows its built-in page without the CMS context, so its components show their built-in text.
+- The migration V6 is a Flyway Java migration in `src/main/java/db/migration`, next to the SQL migrations on the classpath. The seed sets the flag for CONTENT pages in the list. `SchemaTest` now expects six migrations.
+- Admin: `LayoutControls` (four width selects labelled "Width on phones" to "Width on large desktops" with values such as "6 of 12 (half)", the card style select, the "Start a new row" switch) in each section; "Tab bar style" in the page fields for CONTENT pages; `BuiltInLayoutPanel` replaces the old notice (it follows `page.builtInLayout`, not the path).
+- The preview frame is 375, 768 or 1920 px wide, scaled to fit the dialog. At desktop width the site header and the section navigation are grey boxes of their budgeted size (`LAYOUT.headerBudget` 140 px, `LEFT_NAV.width` 240 px), because the real ones follow the window's breakpoints, not the frame; the dashed line is at 1080 px. The layout check remains the exact measure.
 
 ### The built-in layout setting (Requirement 14)
 
@@ -300,6 +329,18 @@ Schema: `object(preset: oneOf(HERO, GALLERY, CARDS, THUMBNAILS), autoplay: bool,
 | `THUMBNAILS` | `EmblaCarousel` with a second Embla row of thumbnails | 1 + strip | below | off |
 
 `HeroCarousel` already leaves out autoplay for `prefers-reduced-motion` and stops it on hover and focus (`embla-carousel-autoplay` with `stopOnMouseEnter` and `stopOnFocusIn`); the Embla-based presets get the same autoplay options. The renderer adds a visible Pause/Play button whenever autoplay is on, arrow buttons with labels, and `aria-roledescription="carousel"` and slide labels ("Slide 2 of 5") (Requirement 11.16). The form edits the preset, autoplay, interval and slides (picked with the existing `MediaPickerDialog`, ordered with `@dnd-kit`).
+
+**As built (task 8).**
+- The migration is `V8__components.sql` (V7 is the tab migration of task 6). `SchemaTest` expects eight migrations.
+- Package `com.ssasr.cms.component`: `ConfigSchema` (the field specs of the table; `text(n).visible()` sets `shown`), `MediaKind` (from the content type until media records carry a kind, task 9), `ComponentType`, `ComponentRegistry` (a duplicate or badly formed name stops the start), `ComponentValidator` (pure; paths such as `slides[3].caption`), `ComponentService` (256 KB, one media query, errors on `component.config.<path>` and `component.type`), `PublicComponentAssembler` and `CarouselComponent`. `LinkTargets` is now public, so component links use the rich-text rule.
+- Normalising: fields in schema order, text and links stripped. An optional field that is null or blank text, which is what an empty form field sends, is left out for any spec. A required field that is blank is "is required".
+- The carousel's rule: `intervalSeconds` is refused unless `autoplay` is on, instead of "on presets that never autoplay". Every preset may autoplay; only the default differs.
+- Public form: a media field becomes `{id, kind, src, alt, credit, width, height}`. A list that falls below its minimum after `DROP_ITEM` (a carousel whose images are all uncleared) drops what holds it, so the section is left out. A text section's public JSON is unchanged: `kind` and `component` appear only on component sections.
+- Section API: `CreateSectionRequest` takes `body` or `component` (exactly one, else 400 on `body`). On update, a text section refuses `component` and a component section refuses `body` (400 on `kind`), and a different `component.type` is a 400 on `component.type`. Audit details: "tab 5 TOP component CAROUSEL" and "changed component". The claim check of component texts goes through `ClaimScanner.scanTexts` and the new `SectionClaims`, which `PageService` and `SectionService` share. Media of component sections are in `section_media`, so the existing alt-text publish check, the media-in-use rule and the cache tag cover them.
+- JSON request limit: the old key `spring.codec.max-in-memory-size` does not exist in Spring Boot 4, so the default 256 KB applied. It is now `spring.http.codecs.max-in-memory-size: 320KB`, room for a 256 KB configuration plus the section's other fields; rich-text bodies keep their 200 KB limit in the validator.
+- Website: `web/src/cms/components/registry.ts` entries also have `toPreview` (media ids to references for the admin preview) and `ready` (enables Save). `ComponentSection` renders the lazy renderer in `Suspense`; `ComponentErrorBoundary` wraps the whole card in `CmsSection`, so a failing renderer leaves out the heading too; `SectionGrid` filters sections of unknown types before laying out. `ComponentImage` draws a component's images; the preview provides an image fetched with the Editor's sign-in, outlined when not cleared. `subtitleSection` never takes a component section.
+- The carousel renderer (`cms/components/carousel/CarouselRenderer.tsx`) uses `embla-carousel-react` and `embla-carousel-autoplay` directly, like `HeroCarousel` and `EmblaCarousel`. Those two are left unchanged for the built-in pages, because they have no captions per slide, no links and no pause button. The thumbnails are a scrollable row of buttons, not a second Embla. The gallery's dots say "Go to page 2 of 3", because one position holds several slides.
+- Admin: "Add section" is a menu of "Text" and the registered types; a component type opens a dialog with its form first, because the backend stores only a complete configuration. "Import Word document" and "Import Excel or CSV" join the menu with task 10. A section of a type the editor does not know can be moved, hidden or deleted. Forms are in `web/src/admin/components/`, loaded only in the admin area.
 
 ### Videos (Requirement 12)
 
@@ -439,6 +480,13 @@ All in `web/src/components`:
 - `LeftNav` becomes a flat list (Requirement 17.4): the group rendering, `Collapse` and the Left and Right keys are removed; Up, Down, Home and End stay (Requirement 16.5).
 - `scripts/layout-check.mjs` gains a `--leftnav collapsed` pass that sets the storage key before each load. The assertions apply to the expanded pass as today; the collapsed pass must show no horizontal overflow and no page taller than its expanded height (Requirement 16.7).
 
+**As built (task 7).**
+- Breakpoint: the panel shows wider than the header breakpoint (1024 px, `HEADER_COLLAPSE_QUERY`), not from `md` (900 px). Between 900 and 1024 px the header is already the phone drawer, and the layout check has always asserted no left navigation at 1024 px and below. The "Section navigation" button and its drawer take over at the same width.
+- `LeftNavFrame` is in `web/src/components/LeftNavFrame.tsx`, with `SectionNavDrawer` for small screens. The hide button ("Hide section navigation", a chevron) sits on the heading row of `LeftNav` through its new `toolbar` prop, so the panel gets no taller. `LeftNav` also gained `listId` (the target of `aria-controls`) and `onNavigate` (the drawer closes on a link). The frame clips with `overflow: clip`, because `hidden` would make it a scroll container and stop the panel from sticking.
+- Hidden, the panel is not rendered. The open button ("Show section navigation") is in a sticky box of zero width at the left edge of the content, below the header. After a click, focus moves to the button that undoes it. The stored value is `"true"` or `"false"` under `ssasr.leftnav.collapsed`; `web/src/utils/useStoredState.ts` ignores storage errors and follows the `storage` event.
+- With the panel hidden, two pages get taller, because an image that fills a column grows with the freed width: Featured Research (1145 to 1201 px at 1920 x 1080) and Collaborate > Academic (1257 to 1324 px). Both are Extended pages and stay within 2160 px. The collapsed pass therefore checks the same height budgets as the expanded pass, plus no horizontal overflow, the hidden panel and the open button. It lists the pages that get taller instead of failing them. `npm run layout:check` includes the pass. The expanded pass also checks the hide button on big screens and the "Section navigation" button on small ones.
+- Tests: Node 22+ has its own `localStorage` global, which is undefined without `--localstorage-file` and hides jsdom's. `src/setupTests.ts` installs an in-memory one when storage is not usable.
+
 ### Navigation depth and sub-menus as tabs (Requirement 17)
 
 Today the BioPhoton site has three levels: "BioPhoton Research" (`/biophoton`, in the header), 12 section GROUP Pages (`/biophoton/about`, ...) and 54 sub-pages under them. After the change: `/biophoton` is the Header_Menu_Item, the 12 sections are its Left_Nav_Items, and each section Page shows its former sub-pages as Tabs. The main site already has two levels.
@@ -478,6 +526,18 @@ A second run finds no Page with a grandparent and does nothing. `SeedService` mu
 - `CmsTabSections` and `TabBar` select the Tab from `?tab=`, and `DocumentMeta` sets the browser title to "<pageTitle or Tab title> | <site name>" while a Tab other than the Page's own is selected; the description stays the Page's (Requirement 17.8).
 - `SiteHeader` renders each top-level item as a link; nested dropdowns and the nested drawer entries are removed (Requirement 17.3, Q20). `findSection` returns the top-level item of the current path, and `LeftNav` lists its children flat.
 - `scripts/layout-inventory.json` keys the 54 sub-page budgets by `path?tab=slug`; `layout-check.mjs` and `cms-parity.mjs` take their route lists from it (Requirement 17.13).
+
+**As built (task 6).**
+- The migration is `V7__tab_pages.sql` (V5 and V6 were the next free numbers when task 5 was built; the "V10" above was a guess). `SchemaTest` expects seven migrations.
+- The depth rule is the pure `DepthRule.refusal(...)`, used by `PageService.checkDepth`. It runs on create, and on update only when the parent changes, so a deep tree from before the conversion stays editable until it is converted.
+- `NavigationFlattener` is an `ApplicationRunner` with `@Order(3)` (the seed is `@Order(2)`). It logs one line when it converts something and nothing when there is nothing to do. The seed skips a path that is the `legacy_path` of a Tab.
+- Public Tabs carry `pageTitle` and `builtInLayout`. `PUT /api/v1/admin/tabs/{id}/built-in-layout` is ADMIN only and refuses (409) the two interleaved Tabs. `UpdateTabRequest.pageTitle` is optional: when it is missing, the stored value stays; when it is empty, the value is cleared.
+- Website: `cms/builtInTabs.ts` holds the page-module registry (moved from `biophotonRoutes.tsx`, which re-exports `findBiophotonPage`). `cms/BuiltInTabsPage.tsx` gives each built-in page component a CMS page with just its Tab, titled with the Tab's `pageTitle`. The components and `PageShell` therefore work unchanged. A Tab that an Editor added has no component and shows its Sections in a `PageShell`.
+- `PageShell` draws the Tab bar (`TabBarSlotProvider` in `CmsContext`) under the title bar, in place of the content's top padding. On these pages `TabBar` is `dense` (40 px tabs, 8 px below), so each Tab adds about 16 px. With the standard bar (+48 px), 7 of the 54 Tabs went over their sub-page's budget by 6 to 29 px. The section pages always use a horizontal bar: `SIDE` is drawn as `STANDARD` there.
+- `CmsPageRoute` has a `tabsPage` prop. A section page that the backend still has as a GROUP shows its built-in Tabs instead of redirecting to a child, which would loop through the old-address redirect. `mapNavigation` keeps two levels.
+- Browser title: `DocumentMeta` passes `?tab=` to `resolve`. `pageMeta` lists each section page (with its first Tab's title) and each Tab by `path?tab=slug`, with today's sub-page wording ("History – About | SSASR") and the section page's description. With a CMS answer, a Tab with a `pageTitle` that the website does not know gets "<pageTitle> | SSASR".
+- Admin: the Tab dialog has a "Browser title" field (`pageTitle`). `TabBuiltInLayoutPanel` is the built-in switch of Requirement 14 for a Tab made from a sub-page; `BuiltInLayoutPanel` now wraps one switch component for pages and Tabs.
+- The 54 redirects are `tabRedirects()` in `legacyRedirects.ts`, generated from `data/biophoton/navigation.ts`. The researcher profiles stay at `/biophoton/researchers/<id>`, and the left navigation marks Researchers on them.
 
 ## Testing
 

@@ -37,114 +37,114 @@ Conventions for every task:
     - Remove the moved files from `ssasr-unified/.kiro/steering` only when the owner agrees (they are part of that repository); until then the copies in `ssasr-backend` are the ones that apply
     - _Requirements: 19.2, 19.3_
 
-- [ ] 2. Serve the website from the backend
-  - [ ] 2.1 Settings and start-up
+- [x] 2. Serve the website from the backend
+  - [x] 2.1 Settings and start-up
     - `ssasr.web.dir` (`SSASR_WEB_DIR`) in `SsasrProperties`. `WebsiteFiles` checks it at start-up: not set, no `index.html`, or `index.html` without the nonce placeholder: one warning, API only
     - _Requirements: 5.1, 5.2, 5.4_
-  - [ ] 2.2 Router, file resolution and fallback
+  - [x] 2.2 Router, file resolution and fallback
     - Package `com.ssasr.cms.site`: `WebsiteRouter` with the `GET`/`HEAD` and not-reserved predicate (`/api`, `/actuator`, `/webjars`), `WebsiteFiles` with the four resolution steps of design "Serving the website", 404 under `/assets/` and `/ssasr-images/`, `index.html` otherwise, `/healthz`
     - File checks on `boundedElastic`; files written by `ResourceHttpMessageWriter`
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 6.2, 6.3, 6.4_
-  - [ ] 2.3 Caching and compression
+  - [x] 2.3 Caching and compression
     - The four `Cache-Control` rules of design "Caching and compression", `ETag` and `Last-Modified` with 304, `index.html` always in full; `server.compression` with the listed types and 1 KB minimum. API caching unchanged
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
-  - [ ]* 2.4 Write the website serving tests
+  - [x]* 2.4 Write the website serving tests
     - `WebsiteRouterTest` on a temporary directory: file and content type, deep link and `/admin/pages` fallback, missing asset 404, unknown `/api` 404 Problem_Response, `HEAD`, `POST` 404, traversal attempts (`..`, `%2f`, `%5c`, `%00`, backslash, a link out of the directory), no directory listing, cache headers per kind, 304, gzip, `/healthz`, start-up without the setting, website served while the database is down
     - _Requirements: 18.1_
-  - [ ]* 2.5 Write property test: website paths
+  - [x]* 2.5 Write property test: website paths
     - **Property 1: For any request path, the answer is a file inside `SSASR_WEB_DIR`, `index.html`, or a 4xx, never a file outside the directory**
     - **Validates: Requirements 2.6, 18.2**
 
-- [ ] 3. Same site only and one image
-  - [ ] 3.1 Nonce in index.html
+- [x] 3. Same site only and one image
+  - [x] 3.1 Nonce in index.html
     - `web/vite.config.ts`: `html.cspNonce: '__CSP_NONCE__'`. `IndexHtml` replaces every placeholder with a new 16-byte nonce per response
     - `web/src/theme/emotionCache.ts` reads the nonce from `meta[property="csp-nonce"]` and `main.tsx` wraps `App` in `CacheProvider`
     - _Requirements: 4.2, 4.3_
-  - [ ] 3.2 Website security headers
+  - [x] 3.2 Website security headers
     - `WebsiteHeadersFilter`: the policy of design "Same site only" and the four other headers; HSTS through the existing filter; no `Server` header
     - _Requirements: 4.1, 4.4, 4.8, 4.9, 4.10_
-  - [ ] 3.3 API from this site only
+  - [x] 3.3 API from this site only
     - `ProdSettingsGuard` refuses a non-empty `SSASR_ALLOWED_ORIGINS` in `prod`; no CORS configuration when the list is empty; `CrossSiteWriteFilter` (403 `CROSS_SITE_REQUEST`); `server.forward-headers-strategy: framework` in `prod`
     - _Requirements: 4.6, 4.7_
-  - [ ] 3.4 Remove the outside video address
+  - [x] 3.4 Remove the outside video address
     - `web/src/data/videos.ts`: drop the `ssasr.org` address and add `mediaKey: 'lab-tour'`. Until task 9 the player shows a plain "Video missing" notice
     - _Requirements: 4.5_
-  - [ ] 3.5 One Dockerfile and the site compose file
+  - [x] 3.5 One Dockerfile and the site compose file
     - Three stages as in design "The image" (Node 22 with the `extra_ca` secret, Maven, JRE with `web/dist` at `/app/web` and `SSASR_WEB_DIR`); `.dockerignore`; `docker-compose.site.yml` with MySQL and `app` only, `SSASR_ALLOWED_ORIGINS` removed
     - README: build, first start, the TLS proxy with the two forwarded headers (nginx and Caddy examples), backups of database and media together
     - _Requirements: 5.3, 5.5, 6.1, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
-  - [ ]* 3.6 Write the policy, cross-site and image tests
+  - [x]* 3.6 Write the policy, cross-site and image tests
     - Backend: policy and new nonce per response, `CrossSiteWriteFilterTest` (cross-site `Sec-Fetch-Site`, foreign and `null` `Origin`, own origin, no headers), `ProdSettingsGuardTest` for the origin list
     - `web/scripts/csp-check.mjs`: every route and `/admin` from the backend serving `web/dist` in `prod`; fails on any policy violation
     - `scripts/image-smoke.ps1`: build a throwaway image, start with MySQL, check `/`, a deep link, a hashed asset, `/api/v1/navigation`, `/healthz`, `/actuator/health/liveness`; remove the containers and image
     - _Requirements: 18.1, 18.12, 18.13_
 
-- [ ] 4. Checkpoint: one application
+- [x] 4. Checkpoint: one application
   - Run `mvn verify`, the website checks, `csp-check.mjs` and the image smoke test. Report the results to the owner, and ask before going on
 
-- [ ] 5. Section layout and the built-in layout setting
-  - [ ] 5.1 Layout data and API
+- [x] 5. Section layout and the built-in layout setting
+  - [x] 5.1 Layout data and API
     - `V5__layout.sql`; `SectionLayout`, `CardStyle`, `TabStyle`; `layout` on section requests and views (missing on update keeps the stored value), `tabStyle` on pages; validation, version, audit, `pages.touch`; public `layout` left out when default
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
-  - [ ] 5.2 Built-in layout setting
+  - [x] 5.2 Built-in layout setting
     - `page.BuiltInLayout` with the 26 and 4 paths; `V6__built_in_layout.java`; `SeedService` sets the flag; `PUT /api/v1/admin/pages/{id}/built-in-layout` (ADMIN, 409 for the 4 interleaved pages, audit)
     - _Requirements: 14.1, 14.4, 14.5, 14.6_
-  - [ ] 5.3 Grid on the website
+  - [x] 5.3 Grid on the website
     - `SectionGrid` and `SectionFrame` in `web/src/cms/layout`, `cardStyles.ts` with `palette.cms.raisedSurface`, `TabBar` with the three styles and the `SIDE` fallback; `CmsSections` keeps TOP and BOTTOM. `CmsPageRoute` asks the API for listed paths and follows `builtInLayout`; the code lists are the fallback
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 14.2_
-  - [ ] 5.4 Layout controls and preview
+  - [x] 5.4 Layout controls and preview
     - Width selects, "Start a new row", Card style in `SectionEditor`; Tab style in `PageForm`; the built-in layout switch for ADMINs (disabled with the reason on the 4 pages); layout editing and the sections preview on built-in layout pages
     - `PagePreview` width switch with `LayoutPreviewContext`, the desktop preview in the public frame with the 1080 px line
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 14.3_
-  - [ ]* 5.5 Write the layout tests
+  - [x]* 5.5 Write the layout tests
     - Backend: migration defaults, accepted and refused values, 409, audit, public output, built-in layout ADMIN only and the 4 pages refused, `BuiltInLayoutListsTest` against `web/src/cms/builtInLayout.ts`
     - Website: widths per Breakpoint, new rows, equal height, each Card_Style (raised surface differs from the page background), each Tab_Style and the `SIDE` fallback, the controls, the preview breakpoints and the 1080 px line. `npm run layout:check` passes with the seeded backend and all defaults
     - _Requirements: 9.8, 18.3, 18.11_
 
-- [ ] 6. Two-level navigation and sub-pages as tabs
-  - [ ] 6.1 Depth rule
+- [x] 6. Two-level navigation and sub-pages as tabs
+  - [x] 6.1 Depth rule
     - `PageService` refuses a parent that has a parent, a move of a Page with children under a parent, and `GROUP` below the top level (400 on `parentId` with the message of Requirement 17.2)
     - _Requirements: 17.1, 17.2_
-  - [ ] 6.2 Tab fields and the conversion
+  - [x] 6.2 Tab fields and the conversion
     - `V10__tab_pages.sql`; `NavigationFlattener` after `SeedRunner` with the five steps of design "Navigation depth"; `SeedService` skips `legacy_path` values; `NavigationService` returns two levels; Tab views with `pageTitle` and `builtInLayout`; the Tab editor shows `page_title`
     - Run it on a copy of the seeded local database first and report the result to the owner before running it on the real one
     - _Requirements: 17.5, 17.6, 17.7, 17.10, 17.12, 17.14_
-  - [ ] 6.3 Website structure
+  - [x] 6.3 Website structure
     - `BuiltInTabsPage` and the section routes from `navigation.ts`; `builtInTabs.ts`; the 54 redirects in `legacyRedirects`; `SiteHeader` links without dropdowns and a top-level drawer; `findSection` to the top-level item; flat `LeftNav` (Up, Down, Home, End); `DocumentMeta` with the Tab title; `builtInLayout.ts` keys as `path?tab=slug`; `layout-inventory.json`, `layout-check.mjs` and `cms-parity.mjs` by Tab
     - Existing tests that assert the old sub-page routes or nested menus are updated in place to assert the new structure; these updates are not optional
     - _Requirements: 16.5, 17.3, 17.4, 17.8, 17.9, 17.11, 17.13_
-  - [ ]* 6.4 Write the navigation tests
+  - [x]* 6.4 Write the navigation tests
     - Backend: depth refused on create, update and move; `NavigationFlattenerTest` (54 Tabs, 12 CONTENT Pages, Sections and an Editor's change kept, audit rows, second run unchanged, later seed does not recreate); two-level navigation
     - Website: flat left navigation, header links, Tab title in the browser title, `BuiltInTabsPage` while the backend does not answer, the 54 redirects. Layout check and parity check pass by Tab
     - _Requirements: 18.7, 18.8_
-  - [ ]* 6.5 Write property test: navigation depth
+  - [x]* 6.5 Write property test: navigation depth
     - **Property 2: For any sequence of page creates and moves, no Page ever has a grandparent**
     - **Validates: Requirements 17.2, 18.7**
 
-- [ ] 7. Collapsible left navigation
-  - [ ] 7.1 Hide and open on big screens, panel on phones
+- [x] 7. Collapsible left navigation
+  - [x] 7.1 Hide and open on big screens, panel on phones
     - `useStoredState`, `LeftNavFrame` (hide button, edge button to open, `aria-expanded`, no width and out of the tab order while hidden, transition off for reduced motion), the "Section navigation" button and `Drawer` below `md` (closes on a link, Escape, backdrop; focus returns)
     - `layout-check.mjs --leftnav collapsed` pass
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.6, 16.7_
-  - [ ]* 7.2 Write the left navigation tests
+  - [x]* 7.2 Write the left navigation tests
     - Hide and open with mouse and keyboard, `aria-expanded`, stored choice and storage errors, drawer behaviour and focus return, the flat list keys
     - _Requirements: 18.6_
 
-- [ ] 8. Component registries and the carousel
-  - [ ] 8.1 Component sections in the backend
+- [x] 8. Component registries and the carousel
+  - [x] 8.1 Component sections in the backend
     - `V7__components.sql`; package `com.ssasr.cms.component`: `ComponentType`, `ComponentRegistry` (duplicate names fail the start), `ConfigSchema` with the field specs of design "Component sections", `ComponentValidator` (paths in errors, 256 KB, normalised JSON, `section_media`), `PublicComponentAssembler`; publish checks and claim scan for component texts; create, update and public views with `kind` and `component`
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.12_
-  - [ ] 8.2 Component registry in the website
+  - [x] 8.2 Component registry in the website
     - `web/src/cms/components/registry.ts`, `ComponentSection` with `Suspense` and error boundary, "Add section" menu with the registered types, preview with draft configs; renderers and forms as lazy chunks, forms in the admin area only
     - _Requirements: 11.8, 11.9, 11.10, 11.11, 13.17_
-  - [ ] 8.3 The CAROUSEL type
+  - [x] 8.3 The CAROUSEL type
     - `CarouselComponent` schema and `check`; `presets.ts` with `HERO`, `GALLERY`, `CARDS`, `THUMBNAILS` on `HeroCarousel` and `EmblaCarousel`; pause button, labelled arrows, `aria-roledescription`, slide labels, reduced motion; the form with the Media picker and sortable slides
     - _Requirements: 11.13, 11.14, 11.15, 11.16_
-  - [ ]* 8.4 Write the component and carousel tests
+  - [x]* 8.4 Write the component and carousel tests
     - Backend: assembler cleared, uncleared and missing per `onMissing`; publish checks; claim warnings from component text; kind cannot change on update
     - Website: unknown type and render error leave the Section out; each preset's renderer and form; keyboard and pause control
     - _Requirements: 18.3, 18.11_
-  - [ ]* 8.5 Write property test: component configurations
+  - [x]* 8.5 Write property test: component configurations
     - **Property 3: Any configuration built from a type's schema is accepted, and any single change outside the schema is refused with the path of that field**
     - **Validates: Requirements 11.3, 18.3**
 
@@ -215,4 +215,11 @@ Conventions for every task:
 ## Progress
 
 - **2026-12-29, task 1 done.** Copy commit `f10a4b7` (378 files, every blob equal to `ssasr-unified` `36aaa3b`). Follow-up: `.gitignore` anchored to `/data/` (the old `data/` rule hid 32 files under `web/src/data`) plus website ignores; seed generator reads `web/` (40 tests pass, generator not run); `imageCatalogue.test.ts` points at `../../ssasr/project_docs` (it had skipped itself). In `web/`: `npm test` 776 of 776, `npm run build`, `npm run layout:check` 469 (a first run failed by 1 px because the backend started mid-run; the rerun with the backend steady passed), `cms-parity` 67 of 67 against the seeded backend. Website steering copied with `web-` prefixes; new fix items go to `.kiro/specs/web-fixes/` from F-009. The originals in `ssasr-unified/.kiro/steering` were removed with the owner's agreement (2026-12-29) and replaced by `reference-only.md`, which points here.
-- **Next:** task 2 (serve the website from the backend).
+- **2026-12-30, task 2 done.** Package `com.ssasr.cms.site` (see design "As built (task 2)"). `mvn verify`: 617 tests (50 new), coverage rule met; one test skipped (link out of the folder: this Windows account may not create symbolic links). Malformed paths get 400 from Spring Security's firewall or 404 from the website checks.
+- **2026-12-30, tasks 3 and 4 done.** See design "As built (task 3)". `mvn verify` 628 tests (one skipped as before), coverage met; `web/`: 778 tests, build, layout check 469; `csp-check.mjs` 73 pages including the signed-in admin screens and the page editor, no violations (it found inlined font subsets first; fonts are no longer inlined); `scripts/image-smoke.ps1` 12 of 12. On this machine the image build needs the Norton Web/Mail Shield root certificate as `extra_ca` (Norton re-signs HTTPS); the Dockerfile now passes it to the Maven stage too.
+- **2026-12-30, task 5 done.** See design "As built (task 5)". `mvn verify` 642 tests (14 new; one skipped as before), coverage met; `web/`: 801 tests (23 new), build; with a seeded backend (throwaway MySQL): layout check 469 of 469, parity 67 of 67 (the CMS now answers all 67 routes; 30 keep their built-in layout by the answer's setting).
+- **2026-12-30, task 6 done.** See design "As built (task 6)". `mvn verify` 652 tests (one skipped as before), coverage met; `web/`: 876 tests, type check, build. The conversion was run on a file copy of the local database volume `ssasr-backend_mysql-data` (throwaway MySQL on port 3320; the owner's container was not started). It applied V5 to V7, then turned 54 sub-pages into Tabs of 12 pages. Pages went from 80 (12 GROUP) to 26 (none GROUP, none with a grandparent); the 12 section pages are CONTENT and still PUBLISHED, with their Tabs in menu order; 54 Tabs carry `page_title` and `legacy_path`, 26 keep the built-in layout; the 267 Sections stay, and the 207 Sections of the sub-pages kept their id, version, heading and body under the Tab with their old path; 54 audit rows "tab from <path>". A second start with `SSASR_SEED=true` created no page (80 skipped) and changed nothing. The public menu has two levels. With the backend on the converted copy: layout check 469 of 469 by Tab, parity 67 of 67. The copy was removed afterwards.
+- **2026-12-30, real local database converted (owner's choice B).** First the stopped volume `ssasr-backend_mysql-data` was copied to `ssasr-backend_mysql-data-before-t6` (197 files, 201 MB, checksums equal); to undo, copy it back while MySQL is stopped. Then the Task 6 jar ran once against `ssasr-backend-mysql-1` (seed off). The before and after numbers equal those of the copy: migration 4 to 7, 80 pages to 26, 54 sub-pages into Tabs of 12 pages, 267 Sections, the 207 sub-page Sections unchanged, 54 audit rows, a two-level public menu. The jar was stopped and the MySQL container left stopped, as before. The owner's `ssasr-backend-backend-1` image still has the older code; it should not be used with this database. The backup volume stays until the owner says it can go.
+- **2026-12-30, task 7 done.** See design "As built (task 7)". `web/`: 888 tests (12 new in `LeftNavFrame.test.tsx`), type check, build; `npm run layout:check` (now with `--leftnav collapsed`) 469 of 469 measurements plus 248 with the panel hidden; 4 of those are taller (Featured Research and Collaborate > Academic, from pictures that grow with the width), within their Extended budget. Checked in Chrome at 1366 x 768 (open and hidden) and 375 x 667 (button and drawer). The panel switches at the header breakpoint (1024 px) instead of `md`. No backend change.
+- **2026-12-30, task 8 done.** See design "As built (task 8)". `mvn verify` 676 tests (24 new: `ComponentValidatorTest`, `ComponentConfigPropertyTest`, `ComponentApiTest`; one skipped as before), coverage met; `web/`: 913 tests (25 new in `CarouselRenderer.test.tsx`, `ComponentSection.test.tsx`, `CarouselForm.test.tsx`, `components.test.tsx`), type check, build (the carousel renderer and form are separate 5 KB chunks, neither in the entry file); `npm run layout:check` 469 of 469 plus 248 with the panel hidden. The seeded parity check was not rerun: the seed has no component sections, and the public form of a text section is unchanged (tested in `ComponentApiTest`). The JSON request limit was never applied by its old key; it is now `spring.http.codecs.max-in-memory-size: 320KB`.
+- **Next:** task 9 (videos).

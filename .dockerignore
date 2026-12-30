@@ -1,3 +1,4 @@
+# Only pom.xml, src/ and web/ are needed by the Dockerfile. Patterns are relative to this folder.
 target
 data
 .git
@@ -6,6 +7,14 @@ data
 *.log
 tools
 README.md
-docker-compose.yml
+docker-compose*.yml
 .idea
 .vscode
+# Website: dependencies are installed in the image; local builds and reports stay out.
+web/node_modules
+web/dist
+web/coverage
+web/.vite
+web/layout-report*.json
+web/cms-parity*.json
+web/test-results

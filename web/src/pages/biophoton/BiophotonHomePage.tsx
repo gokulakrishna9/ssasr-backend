@@ -262,7 +262,7 @@ const BiophotonHomePage = () => {
         </Grid>
       </PageContainer>
 
-      {/* People Behind the Research (content-gaps Req 5.5; off until open decision Q10) */}
+      {/* People Behind the Research (content-gaps Req 5.5; off by default, kept by the owner: Q10) */}
       {showPeopleSection && homePeople.length > 0 && (
         <Box component="section" aria-label={directoryText.homeHeading} sx={sectionSx}>
           <PageContainer>

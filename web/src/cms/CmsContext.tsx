@@ -16,7 +16,8 @@ export function useCmsPage(): CmsPage | null {
  */
 export function subtitleSection(page: CmsPage | null): CmsSection | null {
   const first = page?.tabs[0]?.sections[0];
-  if (!first || first.heading || first.placement !== 'TOP') return null;
+  // A component section is never the subtitle (layout spec, Requirement 11).
+  if (!first || first.heading || first.placement !== 'TOP' || first.kind === 'COMPONENT' || !first.body) return null;
   const blocks = first.body.content ?? [];
   return blocks.length === 1 && blocks[0].type === 'paragraph' ? first : null;
 }
@@ -37,6 +38,15 @@ export function sectionsAt(page: CmsPage | null, placement: 'TOP' | 'BOTTOM', sk
   return codeTab(page)?.sections.filter((s) => s.placement === placement && s.id !== skipId) ?? [];
 }
 
+/**
+ * The Tab bar of a section page whose Tabs are former sub-pages (BuiltInTabsPage, Requirement 17.5). Each Tab shows its
+ * built-in page, and PageShell draws this bar between the title bar and the content.
+ */
+const TabBarSlotContext = createContext<ReactNode>(null);
+export const TabBarSlotProvider = TabBarSlotContext.Provider;
+export function useTabBarSlot(): ReactNode {
+  return useContext(TabBarSlotContext);
+}
 // ---- document title and description from the page (design "Document title and description") ----
 
 interface CmsMetaApi {

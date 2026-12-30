@@ -50,6 +50,16 @@ public class ClaimScanner {
     return found;
   }
 
+  /**
+   * Scans a component section (layout spec, Requirement 11.7): its heading, and the texts a Visitor reads in its
+   * configuration as its body. The texts are separate paragraphs, so a term never spans two of them.
+   */
+  public List<ClaimWarning> scanTexts(long sectionId, String heading, List<String> texts) {
+    List<ClaimWarning> found = new ArrayList<>(scan(HEADING, sectionId, heading));
+    found.addAll(scan(BODY, sectionId, String.join("\n\n", texts)));
+    return found;
+  }
+
   /** The terms of {@code text}, as warnings for {@code field}. Empty for null or blank text. */
   public List<ClaimWarning> scan(String field, Long sectionId, String text) {
     List<ClaimWarning> found = new ArrayList<>();

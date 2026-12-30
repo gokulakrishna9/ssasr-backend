@@ -1,5 +1,5 @@
 # Production. ProdSettingsGuard stops the start-up when the JWT secret is missing, shorter than 32 bytes,
-# or a development default, and when SSASR_ALLOWED_ORIGINS holds a wildcard.
+# or a development default, and when SSASR_ALLOWED_ORIGINS is not empty (one origin: the backend serves the website).
 
 logging:
   structured:
@@ -12,6 +12,9 @@ springdoc:
     enabled: false
 
 server:
+  # The TLS proxy in front sends X-Forwarded-Proto and X-Forwarded-Host; Spring applies them, so the request's own
+  # origin is the public one (CrossSiteWriteFilter). Safe because only the proxy reaches the port (bound to 127.0.0.1).
+  forward-headers-strategy: framework
   error:
     include-stacktrace: never
     include-message: never
@@ -19,5 +22,5 @@ server:
 
 ssasr:
   security:
-    # nginx terminates TLS in front of the backend.
+    # A TLS proxy (host nginx, Caddy or a load balancer) terminates TLS in front of the backend.
     hsts: true

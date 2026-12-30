@@ -31,7 +31,8 @@ const DIST = path.join(os.tmpdir(), "ssasr-parity-dist");
 const only = args.only ? args.only.split(",") : null;
 const routes = Object.keys(JSON.parse(fs.readFileSync(path.resolve("scripts/layout-inventory.json"), "utf8"))).filter((r) => !only || only.includes(r));
 const viteBin = path.resolve("node_modules/vite/bin/vite.js");
-// Pages that keep their built-in layout until Phase 2 (src/cms/builtInLayout.ts) do not ask the CMS.
+// Pages that keep their built-in layout (src/cms/builtInLayout.ts) still ask the CMS, which says so in its answer;
+// every other page must be answered, or the comparison is not valid.
 const builtInLayout = new Set([...fs.readFileSync(path.resolve("src/cms/builtInLayout.ts"), "utf8").matchAll(/^\s+'(\/[^']*)',$/gm)].map((m) => m[1]));
 const cmsRoutes = routes.filter((r) => !builtInLayout.has(r));
 
@@ -164,7 +165,7 @@ if (cmsAnswers < cmsRoutes.length) {
   console.error(`Only ${cmsAnswers} of ${cmsRoutes.length} pages were answered by the CMS; the comparison is not valid.`);
   process.exit(2);
 }
-console.log(`\nThe CMS answered ${cmsAnswers} page requests (${builtInLayout.size} routes keep their built-in layout and do not ask it).`);
+console.log(`\nThe CMS answered ${cmsAnswers} page requests (${builtInLayout.size} of the routes keep their built-in layout).`);
 console.log(`${results.length - bad.length} of ${results.length} routes give the same text, menu and address with and without the CMS.`);
 const crumbs = results.filter((r) => r.breadcrumbBuiltIn !== r.breadcrumbCms);
 console.log(`${crumbs.length} routes have a different breadcrumb (informational): ${crumbs.map((r) => r.route).join(", ")}`);

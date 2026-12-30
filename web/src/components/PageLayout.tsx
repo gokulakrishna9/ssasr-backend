@@ -12,7 +12,7 @@ import { findSection } from '../utils/navSection';
 import { isPastStickyThreshold } from '../utils/scrollThreshold';
 import BackButton, { isFloatingBackPath } from './BackButton';
 import BackToTop from './BackToTop';
-import LeftNav from './LeftNav';
+import LeftNavFrame, { SectionNavDrawer } from './LeftNavFrame';
 import PageTransition from './PageTransition';
 import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
@@ -69,9 +69,10 @@ class PageErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState
 export default function PageLayout({ navItems, contact, relatedSites, title }: PageLayoutProps) {
   const { pathname } = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
-  // Desktop only; noSsr reads the query on the first render, so phones never flash the panel.
+  // The panel is for big screens (wider than the header breakpoint); smaller ones get a drawer. noSsr reads the
+  // query on the first render, so phones never flash the panel.
   const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY, { noSsr: true });
-  const section = collapsed ? undefined : findSection(navItems, pathname);
+  const section = findSection(navItems, pathname);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
 
@@ -110,15 +111,16 @@ export default function PageLayout({ navItems, contact, relatedSites, title }: P
     <Box sx={backdropSx}>
       <Box data-stage ref={stageRef} sx={stageSx}>
         <SiteHeader navItems={navItems} currentPath={pathname} title={title} />
-        {/* Body row: the Section's left navigation (Desktop only) beside the page content. */}
+        {/* Body row: the left navigation of the header item (big screens; a drawer on small ones) beside the page content. */}
         <Box data-layout-body sx={{ display: 'flex', alignItems: 'flex-start', flexGrow: 1, width: '100%' }}>
-          {section && (
-            <LeftNav key={section.path} section={section} currentPath={pathname} stickyTop={headerHeight} />
+          {section && !collapsed && (
+            <LeftNavFrame key={section.path} section={section} currentPath={pathname} stickyTop={headerHeight} />
           )}
           <Box
             component="main"
             sx={{ flex: 1, minWidth: 0, alignSelf: 'stretch', boxSizing: 'border-box', position: 'relative' }}
           >
+            {section && collapsed && <SectionNavDrawer key={section.path} section={section} currentPath={pathname} />}
             {isFloatingBackPath(pathname) && <BackButton placement="floating" />}
             <PageErrorBoundary resetKey={pathname}>
               <PageTransition>

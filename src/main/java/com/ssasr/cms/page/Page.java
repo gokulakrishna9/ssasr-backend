@@ -2,6 +2,7 @@ package com.ssasr.cms.page;
 
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -23,6 +24,11 @@ public class Page {
   private int sortOrder;
   private String metaDescription;
   private PageState state;
+  @Column("tab_style")
+  private TabStyle tabStyle = TabStyle.STANDARD;
+  /** Shows the built-in layout and text instead of the sections (Requirement 14, BuiltInLayout). */
+  @Column("built_in_layout")
+  private boolean builtInLayout;
   @Version
   private Long version;
 
@@ -157,4 +163,19 @@ public class Page {
   public void setUpdatedBy(Long updatedBy) {
     this.updatedBy = updatedBy;
   }
-}
+
+  public TabStyle getTabStyle() {
+    return tabStyle;
+  }
+
+  public void setTabStyle(TabStyle tabStyle) {
+    this.tabStyle = tabStyle;
+  }
+
+  public boolean isBuiltInLayout() {
+    return builtInLayout;
+  }
+
+  public void setBuiltInLayout(boolean builtInLayout) {
+    this.builtInLayout = builtInLayout;
+  }}

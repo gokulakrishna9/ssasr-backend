@@ -16,6 +16,11 @@ public interface PageSectionRepository extends ReactiveCrudRepository<PageSectio
 
   Mono<Long> countByTabId(Long tabId);
 
+  /** Moves every section of a tab to another tab (the conversion of sub-pages, NavigationFlattener). */
+  @Modifying
+  @Query("UPDATE page_section SET tab_id = :to WHERE tab_id = :from")
+  Mono<Integer> moveToTab(@Param("from") Long from, @Param("to") Long to);
+
   /** Reordering renumbers without changing the version. */
   @Modifying
   @Query("UPDATE page_section SET sort_order = :sortOrder WHERE id = :id")

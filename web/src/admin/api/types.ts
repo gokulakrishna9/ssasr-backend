@@ -1,3 +1,4 @@
+import type { SectionLayout, TabStyle } from '../../cms/layout/types';
 /** The shapes of the admin API (backend design, "Admin API"). Times are ISO-8601 instants. */
 import type { RichNode } from '../../cms/api/pages';
 
@@ -49,6 +50,10 @@ export interface PageView {
   sortOrder: number;
   metaDescription: string | null;
   state: PageState;
+  /** The look of the tab bar (layout spec, Requirement 8.3). */
+  tabStyle: TabStyle;
+  /** The page shows its built-in layout and text instead of its sections (Requirement 14). */
+  builtInLayout: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -60,9 +65,15 @@ export interface SectionView {
   tabId: number;
   placement: Placement;
   sortOrder: number;
+  /** TEXT or COMPONENT (layout spec, Requirement 11); fixed when the section is created. */
+  kind?: 'TEXT' | 'COMPONENT';
   heading: string | null;
-  body: RichNode;
+  /** The rich text of a text section; null for a component section. */
+  body: RichNode | null;
+  /** The type and stored configuration of a component section; null for text. */
+  component?: { type: string; config: unknown } | null;
   visible: boolean;
+  layout: SectionLayout;
   version: number;
   updatedAt: string;
 }
@@ -74,6 +85,10 @@ export interface TabDetailView {
   sortOrder: number;
   visible: boolean;
   hasCodeContent: boolean;
+  /** The title of the sub-page this tab was made from; the browser title while it is selected (Requirement 17.8). */
+  pageTitle?: string | null;
+  /** The tab shows the built-in page it was made from (Requirement 17.10). */
+  builtInLayout?: boolean;
   version: number;
   updatedAt: string;
   sections: SectionView[];

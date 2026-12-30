@@ -23,19 +23,20 @@ import { fieldErrorsOf, isStale, messageOf } from '../common/errors';
 import type { SectionDraft } from './drafts';
 import { moved } from './SectionList';
 import SectionList from './SectionList';
+import { TabBuiltInLayoutPanel } from './BuiltInLayoutPanel';
 
 export const MAX_TABS = 10;
 const SLUG_RULE = 'Lower-case letters, digits and hyphens. Shown in the address as ?tab=...';
 
 function TabDialog({ tab, open, onClose, onSaved, pageId }: { tab: TabDetailView | null; open: boolean; onClose: () => void; onSaved: (slug?: string) => Promise<unknown>; pageId: number }) {
-  const [form, setForm] = useState({ title: '', slug: '', visible: true, hasCodeContent: false });
+  const [form, setForm] = useState({ title: '', slug: '', visible: true, hasCodeContent: false, pageTitle: '' });
   useEffect(() => {
-    if (open) setForm(tab ? { title: tab.title, slug: tab.slug, visible: tab.visible, hasCodeContent: tab.hasCodeContent } : { title: '', slug: '', visible: true, hasCodeContent: false });
+    if (open) setForm(tab ? { title: tab.title, slug: tab.slug, visible: tab.visible, hasCodeContent: tab.hasCodeContent, pageTitle: tab.pageTitle ?? '' } : { title: '', slug: '', visible: true, hasCodeContent: false, pageTitle: '' });
   }, [open, tab]);
   const save = useMutation({
     mutationFn: () =>
       tab
-        ? updateTab(tab.id, { version: tab.version, title: form.title.trim(), slug: form.slug.trim(), visible: form.visible, hasCodeContent: form.hasCodeContent })
+        ? updateTab(tab.id, { version: tab.version, title: form.title.trim(), slug: form.slug.trim(), visible: form.visible, hasCodeContent: form.hasCodeContent, pageTitle: form.pageTitle.trim() })
         : createTab(pageId, { title: form.title.trim(), ...(form.slug.trim() ? { slug: form.slug.trim() } : {}), visible: form.visible }),
     onSuccess: async (t) => {
       await onSaved(t.slug);
@@ -51,6 +52,9 @@ function TabDialog({ tab, open, onClose, onSaved, pageId }: { tab: TabDetailView
           {save.isError && !Object.keys(fields).length && <Alert severity={isStale(save.error) ? 'warning' : 'error'}>{isStale(save.error) ? 'Someone else changed this tab. Close the dialog; the page is reloaded.' : messageOf(save.error)}</Alert>}
           <TextField label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required inputProps={{ maxLength: 100 }} error={Boolean(fields.title)} helperText={fields.title} autoFocus />
           <TextField label="Short name in the address" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} required={Boolean(tab)} inputProps={{ maxLength: 60 }} error={Boolean(fields.slug)} helperText={fields.slug ?? (tab ? SLUG_RULE : `${SLUG_RULE} Empty: made from the title.`)} />
+          {tab && (
+            <TextField label="Browser title" value={form.pageTitle} onChange={(e) => setForm({ ...form, pageTitle: e.target.value })} inputProps={{ maxLength: 200 }} error={Boolean(fields.pageTitle)} helperText={fields.pageTitle ?? 'Shown in the browser tab while this tab is selected. Empty: the page title.'} />
+          )}
           <FormControlLabel control={<Switch checked={form.visible} onChange={(e) => setForm({ ...form, visible: e.target.checked })} />} label="Visible to visitors" />
           {tab && (
             <FormControlLabel
@@ -74,7 +78,7 @@ function TabDialog({ tab, open, onClose, onSaved, pageId }: { tab: TabDetailView
  * The tabs of a content page (Requirement 9.4): select, add, rename, hide, reorder, and (ADMIN) delete. A page keeps
  * at least one tab, so delete is off for the last one; at most ten tabs.
  */
-export default function TabsEditor({ pageId, tabs, onDraft, onChanged }: { pageId: number; tabs: TabDetailView[]; onDraft: (id: number, d: SectionDraft | null) => void; onChanged: () => Promise<unknown> }) {
+export default function TabsEditor({ pageId, pagePath, tabs, onDraft, onChanged }: { pageId: number; pagePath: string; tabs: TabDetailView[]; onDraft: (id: number, d: SectionDraft | null) => void; onChanged: () => Promise<unknown> }) {
   const { isAdmin } = useAuth();
   const [selectedSlug, setSelectedSlug] = useState(tabs[0]?.slug);
   const [dialog, setDialog] = useState<'new' | 'edit' | null>(null);
@@ -122,6 +126,7 @@ export default function TabsEditor({ pageId, tabs, onDraft, onChanged }: { pageI
           </Button>
         )}
       </Stack>
+      <TabBuiltInLayoutPanel key={selected.id} pagePath={pagePath} tab={selected} isAdmin={isAdmin} onChanged={onChanged} />
       {(reorder.isError || remove.isError) && <Alert severity="error" sx={{ mb: 1 }}>{messageOf(reorder.error ?? remove.error)}</Alert>}
       {tabs.length > 1 && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

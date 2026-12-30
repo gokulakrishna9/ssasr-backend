@@ -32,7 +32,10 @@ import { legacyRedirects, toRoutePath } from "./legacyRedirects";
 /** Title and description: the CMS page's when it has been fetched, otherwise the built-in `resolveMeta` (Requirement 10.6). */
 function MetaForRoute() {
   const cms = useCmsMeta();
-  const resolve = useCallback((path: string) => cms?.forPath(path) ?? resolveMeta(path), [cms]);
+  const resolve = useCallback(
+    (path: string, tab: string | null) => (tab ? cms?.forPath(`${path}?tab=${tab}`) : undefined) ?? cms?.forPath(path) ?? resolveMeta(path, tab),
+    [cms],
+  );
   return <DocumentMeta resolve={resolve} />;
 }
 

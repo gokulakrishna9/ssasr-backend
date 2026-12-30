@@ -1,4 +1,5 @@
 import { apiGet } from './client';
+import type { SectionLayout, TabStyle } from '../layout/types';
 
 /** What the public API returns for a page (backend design, "Public output"). Hidden tabs and sections never arrive. */
 export interface RichNode {
@@ -9,17 +10,33 @@ export interface RichNode {
   content?: RichNode[];
 }
 
+/** A registered component and its public configuration (layout spec, Requirement 11). */
+export interface CmsComponent {
+  type: string;
+  config: unknown;
+}
+
 export interface CmsSection {
   id: number;
   placement: 'TOP' | 'BOTTOM';
   heading?: string;
-  body: RichNode;
+  /** The rich text of a text section; missing for a component section. */
+  body?: RichNode;
+  /** Missing when it is the default layout (layout spec, Requirement 8.6). */
+  layout?: SectionLayout;
+  /** COMPONENT for a component section; missing for text. */
+  kind?: 'TEXT' | 'COMPONENT';
+  component?: CmsComponent;
 }
 
 export interface CmsTab {
   slug: string;
   title: string;
   hasCodeContent: boolean;
+  /** The title of the sub-page this Tab was made from (Requirement 17.8); missing or null for other Tabs. */
+  pageTitle?: string | null;
+  /** The Tab shows the built-in page it was made from (Requirement 17.10). Missing from older backends. */
+  builtInLayout?: boolean;
   sections: CmsSection[];
 }
 
@@ -31,6 +48,10 @@ export interface CmsPage {
   metaDescription?: string;
   /** For a GROUP: the path of its first published child. */
   redirectTo?: string;
+  /** The look of the tab bar (layout spec, Requirement 8.3). Missing from backends before the layout editor. */
+  tabStyle?: TabStyle;
+  /** The page shows its built-in layout and text, not these sections (Requirement 14.2). */
+  builtInLayout?: boolean;
   tabs: CmsTab[];
 }
 

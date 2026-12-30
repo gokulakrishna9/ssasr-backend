@@ -30,7 +30,11 @@ beforeAll(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 
-const biophotonPaths = [BIOPHOTON_BASE, ...navigationSections.flatMap((s) => s.items.map((i) => i.path))];
+// The section pages and each of their Tabs, the former sub-pages (layout spec, Requirement 17.5).
+const slugOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+const sections = navigationSections.filter((s) => s.items.length > 0);
+const tabPaths = sections.flatMap((s) => s.items.map((i) => `${s.path}?tab=${slugOf(i.path)}`));
+const biophotonPaths = [BIOPHOTON_BASE, ...sections.map((s) => s.path), ...tabPaths];
 const legacyPaths = [
   '/',
   '/about',
@@ -105,12 +109,24 @@ describe('route smoke test: every page renders through the real router', () => {
     }
   });
 
-  it('section roots redirect to their first sub-page', () => {
-    for (const section of navigationSections.filter((s) => s.items.length > 0)) {
-      const { router, unmount } = renderAt(section.path);
-      expect(router.state.location.pathname).toBe(section.items[0].path);
+  // Updated in place for the layout spec (Requirements 17.5, 17.6, 17.11): a section page is a page of its own and shows
+  // its former sub-pages as Tabs, the first selected, from the built-in data while the backend does not answer.
+  it('section pages stay at their address and show their sub-pages as Tabs, the first selected', () => {
+    for (const section of sections) {
+      const { router, container, unmount } = renderAt(section.path);
+      expect(router.state.location.pathname).toBe(section.path);
+      const tabs = [...container.querySelectorAll('[role="tab"]')];
+      expect(tabs.map((t) => t.textContent), section.path).toEqual(section.items.map((i) => i.label));
+      expect(tabs[0].getAttribute('aria-selected')).toBe('true');
       unmount();
     }
+  });
+
+  it('a Tab address selects that Tab', () => {
+    const { container } = renderAt(`${BIOPHOTON_BASE}/about?tab=history`);
+    const selected = container.querySelector('[role="tab"][aria-selected="true"]');
+    expect(selected?.textContent).toBe('History');
+    expect(container.querySelector('h1')?.textContent).toBe('History');
   });
 
   it('an unknown BioPhoton path renders the shared Not Found page', () => {
@@ -119,7 +135,7 @@ describe('route smoke test: every page renders through the real router', () => {
   });
 
   it('marks the BioPhoton menu item as current on a BioPhoton route', () => {
-    const { container } = renderAt(`${BIOPHOTON_BASE}/about/history`);
+    const { container } = renderAt(`${BIOPHOTON_BASE}/about?tab=history`);
     const current = container.querySelector(`nav a[href="${BIOPHOTON_BASE}"][aria-current]`);
     expect(current).not.toBeNull();
   });

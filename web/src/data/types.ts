@@ -30,9 +30,11 @@ export interface GalleryItem {
   alt: string;
 }
 
+/** A video of the site. It is uploaded to the Media library and found by its key; nothing is loaded from other sites. */
 export interface VideoEntry {
   title: string;
-  src: string;
+  /** Media_Key of the uploaded video (spec ssasr-single-image-and-layout, Requirement 12.8). */
+  mediaKey: string;
 }
 
 export interface PublicationEntry {

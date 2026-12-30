@@ -23,7 +23,7 @@ class LocalDiskMediaStorageTest {
   private LocalDiskMediaStorage storage(Path root) {
     SsasrProperties defaults = TestProps.defaults();
     return new LocalDiskMediaStorage(new SsasrProperties(defaults.jwt(), root.toString(), defaults.allowedOrigins(),
-        defaults.claimTerms(), defaults.login(), defaults.seed(), defaults.bootstrapAdmin(), defaults.security()));
+        defaults.claimTerms(), defaults.login(), defaults.seed(), defaults.bootstrapAdmin(), defaults.security(), defaults.web()));
   }
 
   @Test

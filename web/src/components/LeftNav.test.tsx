@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -9,11 +9,7 @@ import { findSection } from '../utils/navSection';
 import { theme } from '../theme/theme';
 import type { NavItem } from '../data/types';
 
-const originalMatchMedia = window.matchMedia;
-afterEach(() => {
-  cleanup();
-  window.matchMedia = originalMatchMedia;
-});
+afterEach(cleanup);
 
 const research = findSection(navigationData, '/current-research') as NavItem;
 const biophoton = findSection(navigationData, '/biophoton') as NavItem;
@@ -53,36 +49,32 @@ describe('LeftNav content', () => {
     );
   });
 
-  it('lists the BioPhoton sections as Groups, with only the current Group expanded', () => {
-    renderNav(biophoton, '/biophoton/about/history');
+  // Updated in place for the layout spec (Requirements 16.5, 17.4): the left navigation is one flat list. The
+  // BioPhoton sub-pages are Tabs of their section page, so there are no Groups and no expand buttons.
+  it('lists the BioPhoton section pages as one flat list, without Groups', () => {
+    renderNav(biophoton, '/biophoton/about');
     const sections = biophoton.subItems ?? [];
-    // Every section is listed, in order, as a Group link with an arrow button.
-    const groupLinks = itemLinks().filter((a) => sections.some((s) => s.path === a.getAttribute('href')));
-    expect(groupLinks.map((a) => a.textContent)).toEqual(sections.map((s) => s.label));
-    for (const s of sections) {
-      expect(within(nav()).getByRole('button', { name: new RegExp(`^(Expand|Collapse) ${s.label}$`) })).toBeInTheDocument();
-    }
-    const about = sections.find((s) => s.label === 'About') as NavItem;
-    // The About Group is expanded and its pages are listed.
-    expect(within(nav()).getByRole('button', { name: 'Collapse About' })).toHaveAttribute('aria-expanded', 'true');
-    for (const page of about.subItems ?? []) {
-      expect(within(nav()).getByRole('link', { name: page.label })).toHaveAttribute('href', page.path);
-    }
-    // Every other Group is collapsed and its pages are not in the DOM.
-    const research = sections.find((s) => s.label === 'Research') as NavItem;
-    expect(within(nav()).getByRole('button', { name: 'Expand Research' })).toHaveAttribute('aria-expanded', 'false');
-    expect(within(nav()).queryByRole('link', { name: research.subItems![0].label })).toBeNull();
+    expect(sections).toHaveLength(12);
+    expect(itemLinks().map((a) => [a.textContent, a.getAttribute('href')])).toEqual(sections.map((s) => [s.label, s.path]));
+    expect(within(nav()).queryAllByRole('button')).toEqual([]);
+    expect(within(nav()).queryByRole('link', { name: 'History' })).toBeNull();
   });
 });
 
 describe('LeftNav current page', () => {
-  it('marks the current page and its Group', () => {
-    renderNav(biophoton, '/biophoton/about/history');
-    const page = within(nav()).getByRole('link', { name: 'History' });
+  it('marks the current section page', () => {
+    renderNav(biophoton, '/biophoton/about');
+    const page = within(nav()).getByRole('link', { name: 'About' });
     expect(page).toHaveAttribute('aria-current', 'page');
     expect(page).toHaveClass('Mui-selected');
-    const group = within(nav()).getAllByRole('link').find((a) => a.getAttribute('href') === '/biophoton/about');
-    expect(group).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('marks the section page of a page below it, such as a researcher profile', () => {
+    renderNav(biophoton, '/biophoton/researchers/some-researcher');
+    const marked = itemLinks().filter((a) => a.hasAttribute('aria-current'));
+    expect(marked.map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([['Researchers', 'true']]);
+    // "/biophoton/research" is a prefix of the text, not of the path, so Research stays unmarked.
+    expect(within(nav()).getByRole('link', { name: 'Research' })).not.toHaveAttribute('aria-current');
   });
 
   it('marks every item that shares the current path, and the heading', () => {
@@ -99,68 +91,11 @@ describe('LeftNav current page', () => {
     const marked = within(nav()).getAllByRole('link').filter((a) => a.hasAttribute('aria-current'));
     expect(marked.map((a) => a.textContent)).toEqual(['Polyhouse Construction']);
   });
-
-  it('expands the Group of a newly opened page and keeps a Group the user opened', async () => {
-    const view = renderNav(biophoton, '/biophoton/about/history');
-    await userEvent.click(within(nav()).getByRole('button', { name: 'Expand Research' }));
-    view.rerender(
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>
-          <LeftNav section={biophoton} currentPath="/biophoton/technology/upe" stickyTop={88} />
-        </MemoryRouter>
-      </ThemeProvider>,
-    );
-    expect(within(nav()).getByRole('button', { name: 'Collapse Technology' })).toBeInTheDocument();
-    expect(within(nav()).getByRole('button', { name: 'Collapse Research' })).toBeInTheDocument();
-    expect(within(nav()).getByRole('button', { name: 'Collapse About' })).toBeInTheDocument();
-  });
 });
 
-describe('LeftNav Groups', () => {
-  it('expands and collapses a Group with the arrow button, by click and by keyboard', async () => {
-    renderNav(biophoton, '/biophoton/about/history');
-    const expand = within(nav()).getByRole('button', { name: 'Expand Facilities' });
-    await userEvent.click(expand);
-    const collapse = within(nav()).getByRole('button', { name: 'Collapse Facilities' });
-    expect(collapse).toHaveAttribute('aria-expanded', 'true');
-    expect(within(nav()).getByRole('link', { name: 'UPE Facility' })).toBeInTheDocument();
-    collapse.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(within(nav()).queryByRole('link', { name: 'UPE Facility' })).toBeNull());
-    within(nav()).getByRole('button', { name: 'Expand Facilities' }).focus();
-    await userEvent.keyboard(' ');
-    expect(within(nav()).getByRole('link', { name: 'UPE Facility' })).toBeInTheDocument();
-  });
-
-  it('points each arrow button at the list it controls', async () => {
-    renderNav(biophoton, '/biophoton/about/history');
-    const button = within(nav()).getByRole('button', { name: 'Collapse About' });
-    const list = document.getElementById(button.getAttribute('aria-controls') as string);
-    expect(list).not.toBeNull();
-    expect(within(list as HTMLElement).getByRole('link', { name: 'History' })).toBeInTheDocument();
-  });
-
-  it('opens a collapsed Group instantly under reduced motion', async () => {
-    window.matchMedia = ((query: string) => ({
-      matches: query.includes('prefers-reduced-motion'),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-      onchange: null,
-    })) as unknown as typeof window.matchMedia;
-    renderNav(biophoton, '/biophoton/about/history');
-    await userEvent.click(within(nav()).getByRole('button', { name: 'Collapse About' }));
-    // With a 0ms timeout the Collapse unmounts at once.
-    expect(within(nav()).queryByRole('link', { name: 'History' })).toBeNull();
-  });
-});
-
-describe('LeftNav keyboard (content-gaps Req 15.1)', () => {
-  /** Links and buttons of the panel in DOM order, as the handler sees them. */
-  const focusables = () => Array.from(nav().querySelectorAll<HTMLElement>('a[href], button:not([disabled])'));
+describe('LeftNav keyboard (content-gaps Req 15.1, layout spec Requirement 16.5)', () => {
+  /** Links of the panel in DOM order, as the handler sees them. */
+  const focusables = () => Array.from(nav().querySelectorAll<HTMLElement>('a[href]'));
 
   it('moves focus with Up, Down, Home and End', async () => {
     renderNav(research, '/research-team');
@@ -178,23 +113,13 @@ describe('LeftNav keyboard (content-gaps Req 15.1)', () => {
     expect(document.activeElement).toBe(all[0]);
   });
 
-  it('expands with Right and collapses with Left, on the Group link or its arrow button', async () => {
-    renderNav(biophoton, '/biophoton/about/history');
+  it('does nothing on Left and Right, which opened and closed the Groups', async () => {
+    renderNav(biophoton, '/biophoton/about');
     const facilities = within(nav()).getByRole('link', { name: 'Facilities' });
     facilities.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(within(nav()).getByRole('link', { name: 'UPE Facility' })).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowRight}{ArrowLeft}');
     expect(document.activeElement).toBe(facilities);
-    within(nav()).getByRole('button', { name: 'Collapse Facilities' }).focus();
-    await userEvent.keyboard('{ArrowLeft}');
-    await waitFor(() => expect(within(nav()).queryByRole('link', { name: 'UPE Facility' })).toBeNull());
-  });
-
-  it('moves from a page inside a Group to the Group with Left', async () => {
-    renderNav(biophoton, '/biophoton/about/history');
-    within(nav()).getByRole('link', { name: 'History' }).focus();
-    await userEvent.keyboard('{ArrowLeft}');
-    expect(document.activeElement).toBe(within(nav()).getByRole('link', { name: 'About' }));
+    expect(itemLinks()).toHaveLength(12);
   });
 
   it('keeps the normal Tab order', async () => {

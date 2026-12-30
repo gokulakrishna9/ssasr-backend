@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
@@ -15,7 +23,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { useMutation } from '@tanstack/react-query';
 import { createSection, reorderSections } from '../api/endpoints';
 import type { Placement, SectionView } from '../api/types';
-import { messageOf } from '../common/errors';
+import { fieldErrorsOf, messageOf } from '../common/errors';
+import { componentTypes, findComponent } from '../../cms/components/registry';
 import { EMPTY_DOC } from './drafts';
 import type { SectionDraft } from './drafts';
 import SectionEditor from './SectionEditor';
@@ -79,6 +88,9 @@ export default function SectionList({ tabId, placement, title, sections, hasCode
   const serverOrder = sections.map((s) => s.id);
   const [order, setOrder] = useState<number[]>(serverOrder);
   const [added, setAdded] = useState<number | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  // The component type whose new-section dialog is open (layout spec, Requirement 11.9).
+  const [newComponent, setNewComponent] = useState<string | null>(null);
   const key = serverOrder.join(',');
   useEffect(() => setOrder(key ? key.split(',').map(Number) : []), [key]);
   const byId = new Map(sections.map((s) => [s.id, s]));
@@ -137,9 +149,92 @@ export default function SectionList({ tabId, placement, title, sections, hasCode
           </Stack>
         </SortableContext>
       </DndContext>
-      <Button sx={{ mt: 1 }} onClick={() => add.mutate()} disabled={add.isPending}>
+      <Button
+        sx={{ mt: 1 }}
+        onClick={(e) => setMenuAnchor(e.currentTarget)}
+        disabled={add.isPending}
+        aria-haspopup="menu"
+        aria-expanded={menuAnchor ? 'true' : undefined}
+        endIcon={<ArrowDropDownIcon />}
+      >
         Add section {placement === 'BOTTOM' ? 'after the built-in parts' : ''}
       </Button>
+      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            add.mutate();
+          }}
+        >
+          Text
+        </MenuItem>
+        {componentTypes.map((entry) => (
+          <MenuItem
+            key={entry.type}
+            onClick={() => {
+              setMenuAnchor(null);
+              setNewComponent(entry.type);
+            }}
+          >
+            {entry.label}
+          </MenuItem>
+        ))}
+      </Menu>
+      {newComponent && (
+        <NewComponentDialog
+          type={newComponent}
+          tabId={tabId}
+          placement={placement}
+          onClose={() => setNewComponent(null)}
+          onCreated={async (id) => {
+            setNewComponent(null);
+            setAdded(id);
+            await onChanged();
+          }}
+        />
+      )}
     </Box>
+  );
+}
+
+/** A new component section: its form first, because the backend stores only a complete configuration. */
+function NewComponentDialog({ type, tabId, placement, onClose, onCreated }: {
+  type: string;
+  tabId: number;
+  placement: Placement;
+  onClose: () => void;
+  onCreated: (id: number) => Promise<unknown>;
+}) {
+  const entry = findComponent(type);
+  const [config, setConfig] = useState<unknown>(() => entry?.defaultConfig());
+  const create = useMutation({
+    mutationFn: () => createSection(tabId, { placement, heading: null, component: { type, config }, visible: true }),
+    onSuccess: (c) => onCreated(c.section.id),
+  });
+  if (!entry) return null;
+  const fields = fieldErrorsOf(create.error);
+  const fieldError = Object.entries(fields)[0];
+  return (
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth aria-labelledby="new-component-title">
+      <DialogTitle id="new-component-title">New section: {entry.label}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          {create.isError && (
+            <Alert severity="error">
+              {fieldError ? `${fieldError[1]} (at ${fieldError[0].replace(/^component\.(config\.?)?/, '') || 'the component'})` : messageOf(create.error)}
+            </Alert>
+          )}
+          <Suspense fallback={<Skeleton variant="rounded" height={160} />}>
+            <entry.Form idPrefix={`new-${tabId}-${placement}`} value={config} onChange={setConfig} />
+          </Suspense>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" onClick={() => create.mutate()} disabled={!entry.ready(config) || create.isPending}>
+          {create.isPending ? 'Adding...' : 'Add section'}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

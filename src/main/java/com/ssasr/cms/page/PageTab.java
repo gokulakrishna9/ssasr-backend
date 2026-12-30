@@ -2,6 +2,7 @@ package com.ssasr.cms.page;
 
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -18,6 +19,16 @@ public class PageTab {
   private int sortOrder;
   private boolean visible;
   private boolean hasCodeContent;
+  /** Title of the sub-page this tab was made from; the website's browser title for the tab (Requirement 17.8). */
+  @Column("page_title")
+  private String pageTitle;
+  /** The tab shows the built-in layout of the sub-page it was made from (Requirement 17.10). */
+  @Column("built_in_layout")
+  private boolean builtInLayout;
+  /** The old address of that sub-page; the seed does not create a page at it again. */
+  @Column("legacy_path")
+  private String legacyPath;
+
   @Version
   private Long version;
 
@@ -111,5 +122,29 @@ public class PageTab {
 
   public void setUpdatedBy(Long updatedBy) {
     this.updatedBy = updatedBy;
+  }
+
+  public String getPageTitle() {
+    return pageTitle;
+  }
+
+  public void setPageTitle(String pageTitle) {
+    this.pageTitle = pageTitle;
+  }
+
+  public boolean isBuiltInLayout() {
+    return builtInLayout;
+  }
+
+  public void setBuiltInLayout(boolean builtInLayout) {
+    this.builtInLayout = builtInLayout;
+  }
+
+  public String getLegacyPath() {
+    return legacyPath;
+  }
+
+  public void setLegacyPath(String legacyPath) {
+    this.legacyPath = legacyPath;
   }
 }

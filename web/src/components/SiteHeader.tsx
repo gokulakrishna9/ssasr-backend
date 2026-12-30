@@ -25,7 +25,7 @@ const LOGO_SRC = "/assets/images/logo.png";
 
 /**
  * True when the item is the current page, when the path is under the item's activePrefix, or when
- * one of its sub-items (at any depth) is current, so a menu stays highlighted on its sub-pages.
+ * one of its child pages is current, so a header item stays highlighted on its child pages.
  */
 function isCurrentItem(item: NavItem, currentPath: string): boolean {
   if (item.path === currentPath) return true;
@@ -65,26 +65,6 @@ export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHea
     transition: (t: Theme) => t.transitions.create("color", { duration: t.transitions.duration.shorter }),
     "&:hover": { color: tokens.navHover },
   } as const;
-  /** Drawer entries nest inline, one level of indentation per depth. */
-  const renderDrawerSubItems = (items: NavItem[]) => (
-    <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, ml: "30px", borderLeft: "3px solid #eee" }}>
-      {items.map((sub) => (
-        <Box component="li" key={`${sub.path}|${sub.label}`}>
-          <Box
-            component={RouterLink}
-            to={sub.path}
-            onClick={closeDrawer}
-            aria-current={ariaCurrent(sub, currentPath)}
-            sx={{ ...linkBase, p: "14px" }}
-          >
-            {sub.label}
-          </Box>
-          {sub.subItems && sub.subItems.length > 0 && renderDrawerSubItems(sub.subItems)}
-        </Box>
-      ))}
-    </Box>
-  );
-
   const toggler = collapsed && (
     <IconButton
       aria-label="open navigation menu"
@@ -154,7 +134,7 @@ export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHea
             sx={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "flex-end" }}
           >
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "flex" }}>
-              {/* Desktop shows the top-level links only; Section pages are in the LeftNav (ssasr-left-nav). */}
+              {/* Links only, without dropdowns (Requirement 17.3, Q20); child pages are in the LeftNav (ssasr-left-nav). */}
               {navItems.map((item) => {
                 const selected = isCurrentItem(item, currentPath);
                 return (
@@ -212,11 +192,11 @@ export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHea
           }
           PaperProps={{ sx: { width: "100%", backgroundColor: "#ffffff" } }}
         >
+          {/* Header items only (Requirement 17.3): their child pages are in the left navigation. */}
           <Box component="nav" aria-label="main navigation" sx={{ width: "100%" }}>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
               {navItems.map((item) => {
                 const selected = isCurrentItem(item, currentPath);
-                const subItems = item.subItems ?? [];
                 return (
                   <Box
                     component="li"
@@ -237,7 +217,6 @@ export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHea
                     >
                       {item.label}
                     </Box>
-                    {subItems.length > 0 && renderDrawerSubItems(subItems)}
                   </Box>
                 );
               })}

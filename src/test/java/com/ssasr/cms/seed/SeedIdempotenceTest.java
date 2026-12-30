@@ -222,7 +222,7 @@ class SeedIdempotenceTest extends ApiTest {
     verify(service, never()).run();
 
     SsasrProperties on = new SsasrProperties(defaults.jwt(), defaults.imageDir(), defaults.allowedOrigins(), defaults.claimTerms(),
-        defaults.login(), new SsasrProperties.Seed(true), defaults.bootstrapAdmin(), defaults.security());
+        defaults.login(), new SsasrProperties.Seed(true), defaults.bootstrapAdmin(), defaults.security(), defaults.web());
     new SeedRunner(service, on).run(new DefaultApplicationArguments());
     verify(service).run();
   }

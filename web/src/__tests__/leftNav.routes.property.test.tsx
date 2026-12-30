@@ -23,7 +23,15 @@ const mainPaths = [
   '/contact',
   '/no-such-page',
 ];
-const biophotonPaths = ['/biophoton', ...biophotonSections.flatMap((s) => s.items.map((i) => i.path))];
+// The former sub-pages are Tabs of their section page (layout spec, Requirement 17.5): each section page, and each of
+// its Tabs by address.
+const slugOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+const biophotonPaths = [
+  '/biophoton',
+  ...biophotonSections
+    .filter((s) => s.items.length > 0)
+    .flatMap((s) => [s.path, ...s.items.map((i) => `${s.path}?tab=${slugOf(i.path)}`)]),
+];
 const pagePaths = [...mainPaths, ...biophotonPaths];
 
 afterEach(() => {
@@ -37,14 +45,17 @@ describe('Left navigation over every route', () => {
       fc.asyncProperty(fc.constantFrom(...pagePaths), async (path) => {
         cleanup();
         await renderApp(path, { direct: true });
+        const pathname = path.split('?')[0];
         const nav = screen.queryByRole('navigation', { name: 'Section navigation' });
-        const expected = findSection(navigationData, path);
+        const expected = findSection(navigationData, pathname);
         if (!expected) return nav === null;
         if (!nav) return false;
         const links = within(nav).getAllByRole('link');
         if (links[0].textContent !== expected.label) return false;
+        // The list is flat (Requirement 17.4): every link is the heading or an entry, and none is nested.
+        if (nav.querySelectorAll('ul ul').length > 0) return false;
         const marked = links.filter((a) => a.getAttribute('aria-current') === 'page');
-        return marked.length > 0 && marked.every((a) => a.getAttribute('href') === path);
+        return marked.length > 0 && marked.every((a) => a.getAttribute('href') === pathname);
       }),
       { numRuns: 40 },
     );

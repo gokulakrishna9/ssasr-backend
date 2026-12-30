@@ -197,13 +197,16 @@ describe("SiteHeader nested navigation and styles", () => {
     expect(css).not.toMatch(/:focus-within\s*>\s*ul/);
   });
 
-  it("still lists the sub-items in the drawer on smaller screens", async () => {
+  // Updated in place for the layout spec (Requirement 17.3): the drawer lists the header items only; their child pages
+  // are in the left navigation.
+  it("lists only the header items in the drawer on smaller screens", async () => {
     mockViewport(true);
     setupNested();
     await userEvent.click(screen.getByRole("button", { name: /open navigation menu/i }));
     const drawer = await screen.findByRole("presentation");
-    expect(within(drawer).getByRole("link", { name: "Plants" })).toHaveAttribute("href", "/research/plants");
-    expect(within(drawer).getByRole("link", { name: "Humans" })).toHaveAttribute("href", "/research/humans");
+    expect(within(drawer).getByRole("link", { name: "Research" })).toHaveAttribute("href", "/research");
+    expect(within(drawer).queryByRole("link", { name: "Plants" })).toBeNull();
+    expect(within(drawer).queryByRole("link", { name: "Humans" })).toBeNull();
   });
 
   it("applies orange/bold style to the selected link and default grey otherwise", () => {
@@ -226,22 +229,16 @@ describe("SiteHeader nested navigation and styles", () => {
     expect(getComputedStyle(row).flexDirection).toBe("row");
   });
 
-  it("lists sub-items inline under their parent in the drawer", async () => {
+  it("lists the header items in order in the drawer, with no nested list, and closes on a link", async () => {
     mockViewport(true);
     const user = userEvent.setup();
     setupNested();
     await user.click(screen.getByRole("button", { name: /open navigation menu/i }));
     const nav = await screen.findByRole("navigation", { name: /main navigation/i });
-    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
-      "Home",
-      "Research",
-      "Plants",
-      "Humans",
-    ]);
-    const plants = within(nav).getByRole("link", { name: "Plants" });
-    expect(getComputedStyle(plants.closest("ul") as HTMLElement).marginLeft).toBe("30px");
-    await user.click(plants);
-    await waitFor(() => expect(screen.queryByRole("link", { name: "Plants" })).toBeNull());
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Home", "Research"]);
+    expect(nav.querySelectorAll("ul ul")).toHaveLength(0);
+    await user.click(within(nav).getByRole("link", { name: "Research" }));
+    await waitFor(() => expect(screen.queryByRole("navigation", { name: /main navigation/i })).toBeNull());
   });
 });
 
@@ -335,7 +332,7 @@ describe("SiteHeader motion", () => {
       return el;
     });
     expect(paper.style.transition).toContain(`${theme.transitions.duration.enteringScreen}ms`);
-    await userEvent.click(within(paper).getByRole("link", { name: "Plants" }));
+    await userEvent.click(within(paper).getByRole("link", { name: "Research" }));
     await waitFor(() => expect(document.querySelector(".MuiDrawer-paper")).toBeNull());
   });
 

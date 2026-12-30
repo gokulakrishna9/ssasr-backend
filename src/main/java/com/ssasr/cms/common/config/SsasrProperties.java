@@ -26,7 +26,13 @@ public record SsasrProperties(
     @Valid @DefaultValue Login login,
     @DefaultValue Seed seed,
     @DefaultValue BootstrapAdmin bootstrapAdmin,
-    @Valid @DefaultValue Security security) {
+    @Valid @DefaultValue Security security,
+    @DefaultValue Web web) {
+
+  /** The website build (web/dist) that the backend serves. */
+  public record Web(
+      /** Directory of the website build (SSASR_WEB_DIR). Empty: the backend serves the API only. */
+      String dir) {}
 
   public record Jwt(
       /** Signing secret for access tokens (SSASR_JWT_SECRET). At least 32 bytes. */

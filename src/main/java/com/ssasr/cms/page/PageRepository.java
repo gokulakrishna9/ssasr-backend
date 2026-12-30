@@ -15,6 +15,8 @@ public interface PageRepository extends ReactiveCrudRepository<Page, Long> {
 
   Mono<Boolean> existsByPath(String path);
 
+  Mono<Boolean> existsByParentId(Long parentId);
+
   /** The public lookup: a page that is not PUBLISHED is not found. */
   Mono<Page> findByPathAndState(String path, PageState state);
 

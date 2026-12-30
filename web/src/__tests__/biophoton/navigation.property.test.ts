@@ -74,16 +74,21 @@ describe('route coverage', () => {
     expect(() => createBiophotonRoutes(broken)).toThrow(/DoesNotExist/);
   });
 
-  it('section roots redirect to the first item path', () => {
+  it('each item is one segment below its section, so its Tab slug is that segment', () => {
     for (const section of navigationSections.filter((s) => s.items.length > 0)) {
-      expect(section.items[0].path.startsWith(section.path + '/')).toBe(true);
+      for (const item of section.items) expect(item.path).toMatch(new RegExp(`^${section.path}/[a-z0-9-]+$`));
     }
   });
 
-  it('the merged header navigation lists every BioPhoton page once', () => {
+  // Updated in place for the layout spec (Requirement 17.1): the menu has two levels. BioPhoton lists its 12 section
+  // pages once each; their sub-pages are Tabs, not menu entries.
+  it('the merged header navigation lists every BioPhoton section page once, with no third level', () => {
     const biophoton = navigationData.find((i) => i.path === BIOPHOTON_BASE);
     expect(biophoton).toBeDefined();
-    const leafPaths = (biophoton!.subItems ?? []).flatMap((s) => (s.subItems ?? []).map((i) => i.path));
-    expect(leafPaths.sort()).toEqual(allItems.map(({ item }) => item.path).sort());
+    const sections = biophoton!.subItems ?? [];
+    expect(sections.map((s) => s.path)).toEqual(navigationSections.filter((s) => s.items.length > 0).map((s) => s.path));
+    expect(sections.every((s) => (s.subItems ?? []).length === 0)).toBe(true);
+    const deeper = navigationData.flatMap((i) => i.subItems ?? []).filter((s) => (s.subItems ?? []).length > 0);
+    expect(deeper).toEqual([]);
   });
 });

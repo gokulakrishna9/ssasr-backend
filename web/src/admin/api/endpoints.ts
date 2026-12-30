@@ -1,3 +1,4 @@
+import type { SectionLayout, TabStyle } from '../../cms/layout/types';
 import type { RichNode } from '../../cms/api/pages';
 import { api } from './http';
 import type {
@@ -59,26 +60,34 @@ export interface PageUpdate {
   showInMenu: boolean;
   sortOrder: number;
   metaDescription: string | null;
+  tabStyle?: TabStyle;
 }
 export const updatePage = (id: number, p: PageUpdate) => api<PageChange>(`/admin/pages/${id}`, json('PUT', p));
 
 export type StateAction = 'publish' | 'unpublish' | 'archive' | 'restore';
 export const changeState = (id: number, action: StateAction, body: { version?: number; acknowledgeClaims?: boolean } = {}) =>
   api<PageChange>(`/admin/pages/${id}/${action}`, json('POST', body));
+/** ADMIN only. Refused (409) for the pages whose text sits between code-driven parts (Requirement 14.5). */
+export const setBuiltInLayout = (id: number, body: { version: number; enabled: boolean }) =>
+  api<PageChange>(`/admin/pages/${id}/built-in-layout`, json('PUT', body));
 export const deletePage = (id: number) => api<void>(`/admin/pages/${id}`, { method: 'DELETE' });
 
 // ---- tabs ----
 export const createTab = (pageId: number, t: { title: string; slug?: string; visible?: boolean; hasCodeContent?: boolean }) =>
   api<TabView>(`/admin/pages/${pageId}/tabs`, json('POST', t));
-export const updateTab = (id: number, t: { version: number; title: string; slug: string; visible: boolean; hasCodeContent: boolean }) =>
+export const updateTab = (id: number, t: { version: number; title: string; slug: string; visible: boolean; hasCodeContent: boolean; pageTitle?: string }) =>
   api<TabView>(`/admin/tabs/${id}`, json('PUT', t));
+/** Whether a tab made from a former sub-page shows its built-in page (Requirement 17.10). ADMIN only. */
+export const setTabBuiltInLayout = (id: number, body: { version: number; enabled: boolean }) =>
+  api<TabView>(`/admin/tabs/${id}/built-in-layout`, json('PUT', body));
 export const reorderTabs = (pageId: number, ids: number[]) => api<TabView[]>(`/admin/pages/${pageId}/tabs/order`, json('PUT', { ids }));
 export const deleteTab = (id: number) => api<void>(`/admin/tabs/${id}`, { method: 'DELETE' });
 
 // ---- sections ----
-export const createSection = (tabId: number, s: { placement: Placement; heading?: string | null; body: RichNode; visible?: boolean }) =>
+/** A text section sends `body`; a component section sends `component` (layout spec, Requirement 11). */
+export const createSection = (tabId: number, s: { placement: Placement; heading?: string | null; body?: RichNode; component?: { type: string; config: unknown }; visible?: boolean; layout?: SectionLayout }) =>
   api<SectionChange>(`/admin/tabs/${tabId}/sections`, json('POST', s));
-export const updateSection = (id: number, s: { version: number; placement: Placement; heading: string | null; body: RichNode; visible: boolean }) =>
+export const updateSection = (id: number, s: { version: number; placement: Placement; heading: string | null; body?: RichNode; component?: { config: unknown }; visible: boolean; layout?: SectionLayout }) =>
   api<SectionChange>(`/admin/sections/${id}`, json('PUT', s));
 export const reorderSections = (tabId: number, placement: Placement, ids: number[]) =>
   api<SectionView[]>(`/admin/tabs/${tabId}/sections/order`, json('PUT', { placement, ids }));

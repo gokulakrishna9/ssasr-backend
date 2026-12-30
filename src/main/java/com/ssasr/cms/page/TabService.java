@@ -76,6 +76,10 @@ public class TabService {
         change(changed, "slug", tab.getSlug(), slug, tab::setSlug);
         change(changed, "visible", tab.isVisible(), request.visible(), tab::setVisible);
         change(changed, "hasCodeContent", tab.isHasCodeContent(), request.hasCodeContent(), tab::setHasCodeContent);
+        if (request.pageTitle() != null) {
+          String pageTitle = request.pageTitle().strip();
+          change(changed, "pageTitle", tab.getPageTitle(), pageTitle.isEmpty() ? null : pageTitle, tab::setPageTitle);
+        }
         if (changed.isEmpty()) {
           return Mono.just(TabView.of(tab));
         }
@@ -89,6 +93,28 @@ public class TabService {
     });
   }
 
+  /**
+   * Switches the built-in layout of a tab made from a sub-page (layout spec, Requirement 17.10). ADMIN only (the
+   * controller); refused for the tabs made from the pages whose text sits between code-driven parts (Requirement 14.5).
+   */
+  public Mono<TabView> setBuiltInLayout(long id, BuiltInLayoutRequest request, long actorId) {
+    return find(id).flatMap(tab -> {
+      Versions.require(tab.getVersion(), request.version());
+      if (!request.enabled() && tab.getLegacyPath() != null && BuiltInLayout.isInterleaved(tab.getLegacyPath())) {
+        return Mono.<TabView>error(new ConflictException("This tab mixes text and code-driven parts and keeps its built-in layout."));
+      }
+      if (tab.isBuiltInLayout() == request.enabled()) {
+        return Mono.just(TabView.of(tab));
+      }
+      LocalDateTime now = Times.now(clock);
+      tab.setBuiltInLayout(request.enabled());
+      tab.setUpdatedAt(now);
+      tab.setUpdatedBy(actorId);
+      return tx.transactional(Mono.defer(() -> tabs.save(tab).flatMap(saved -> pages.touch(saved.getPageId(), now).thenReturn(saved))))
+          .flatMap(saved -> audit.record(actorId, AuditActions.UPDATE, AuditActions.TAB, saved.getId(),
+              "built-in layout " + (request.enabled() ? "on" : "off")).thenReturn(TabView.of(saved)));
+    });
+  }
   /** Renumbers the tabs of a page 10, 20, 30, ... in the given order. Returns them in the new order. */
   public Mono<List<TabView>> reorder(long pageId, OrderRequest request, long actorId) {
     return pages.findById(pageId).switchIfEmpty(Mono.error(new NotFoundException("Page not found.")))

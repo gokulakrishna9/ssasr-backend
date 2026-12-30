@@ -43,173 +43,173 @@
     "class": "E",
     "exception": "ssasr-left-nav: the 240px left navigation narrows the home page content to 2301px at 1920x1080 (budget 2160px). Cards were already dense; recovering 141px needs a layout change to the page. Accepted for now; tracked as F-006 in .kiro/specs/ssasr-fixes."
   },
-  "/biophoton/about/about-ssasr": {
+  "/biophoton/about?tab=about-ssasr": {
     "class": "C"
   },
-  "/biophoton/about/vision-and-mission": {
+  "/biophoton/about?tab=vision-and-mission": {
     "class": "C"
   },
-  "/biophoton/about/history": {
+  "/biophoton/about?tab=history": {
     "class": "C"
   },
-  "/biophoton/about/governance": {
+  "/biophoton/about?tab=governance": {
     "class": "C"
   },
-  "/biophoton/about/scientific-advisory": {
+  "/biophoton/about?tab=scientific-advisory": {
     "class": "C"
   },
-  "/biophoton/about/institutional-partners": {
+  "/biophoton/about?tab=institutional-partners": {
     "class": "C"
   },
-  "/biophoton/research/research-areas": {
+  "/biophoton/research?tab=research-areas": {
     "class": "C"
   },
-  "/biophoton/research/research-projects": {
+  "/biophoton/research?tab=research-projects": {
     "class": "C"
   },
-  "/biophoton/research/translational-research": {
+  "/biophoton/research?tab=translational-research": {
     "class": "C"
   },
-  "/biophoton/research/featured-research": {
+  "/biophoton/research?tab=featured-research": {
     "class": "E"
   },
-  "/biophoton/research/future-directions": {
+  "/biophoton/research?tab=future-directions": {
     "class": "E",
     "note": "content-gaps task 7.3: seven direction cards and the roadmap table; taller than one screen by design."
   },
-  "/biophoton/technology/upe": {
+  "/biophoton/technology?tab=upe": {
     "class": "E"
   },
-  "/biophoton/technology/biophotonics": {
+  "/biophoton/technology?tab=biophotonics": {
     "class": "C"
   },
-  "/biophoton/technology/imaging": {
+  "/biophoton/technology?tab=imaging": {
     "class": "C"
   },
-  "/biophoton/technology/spectroscopy": {
+  "/biophoton/technology?tab=spectroscopy": {
     "class": "C"
   },
-  "/biophoton/technology/ai-computational": {
+  "/biophoton/technology?tab=ai-computational": {
     "class": "C",
     "backButtonWrap": "Title fills the 343px row at 375px; the arrow-only Back button wraps it to one more line (+30px) on phones. Accepted by the owner (ssasr-page-transitions task 11.1); to be revisited."
   },
-  "/biophoton/facilities/upe-facility": {
+  "/biophoton/facilities?tab=upe-facility": {
     "class": "E",
     "backButtonWrap": "Title fills the 343px row at 375px; the arrow-only Back button wraps it to one more line (+30px) on phones. Accepted by the owner (ssasr-page-transitions task 11.1); to be revisited."
   },
-  "/biophoton/facilities/imaging": {
+  "/biophoton/facilities?tab=imaging": {
     "class": "C"
   },
-  "/biophoton/facilities/spectroscopy": {
+  "/biophoton/facilities?tab=spectroscopy": {
     "class": "C"
   },
-  "/biophoton/facilities/molecular-biology": {
+  "/biophoton/facilities?tab=molecular-biology": {
     "class": "C"
   },
-  "/biophoton/facilities/computational": {
+  "/biophoton/facilities?tab=computational": {
     "class": "C"
   },
-  "/biophoton/researchers/scientists": {
+  "/biophoton/researchers?tab=scientists": {
     "class": "C"
   },
-  "/biophoton/researchers/principal-investigators": {
+  "/biophoton/researchers?tab=principal-investigators": {
     "class": "C"
   },
-  "/biophoton/researchers/research-scholars": {
+  "/biophoton/researchers?tab=research-scholars": {
     "class": "E"
   },
-  "/biophoton/researchers/directory": {
+  "/biophoton/researchers?tab=directory": {
     "class": "E",
     "note": "content-gaps task 5.2: search, filters and all 11 researcher cards; taller than one screen by design."
   },
-  "/biophoton/publications/journal-articles": {
+  "/biophoton/publications?tab=journal-articles": {
     "class": "C"
   },
-  "/biophoton/publications/reviews": {
+  "/biophoton/publications?tab=reviews": {
     "class": "C"
   },
-  "/biophoton/publications/books": {
+  "/biophoton/publications?tab=books": {
     "class": "C"
   },
-  "/biophoton/publications/patents": {
+  "/biophoton/publications?tab=patents": {
     "class": "C"
   },
-  "/biophoton/publications/reports": {
+  "/biophoton/publications?tab=reports": {
     "class": "C"
   },
-  "/biophoton/translation/technology-pipeline": {
+  "/biophoton/translation?tab=technology-pipeline": {
     "class": "C"
   },
-  "/biophoton/translation/prototypes": {
+  "/biophoton/translation?tab=prototypes": {
     "class": "C"
   },
-  "/biophoton/translation/validation": {
+  "/biophoton/translation?tab=validation": {
     "class": "C"
   },
-  "/biophoton/translation/industry-opportunities": {
+  "/biophoton/translation?tab=industry-opportunities": {
     "class": "C"
   },
-  "/biophoton/collaborate/academic": {
+  "/biophoton/collaborate?tab=academic": {
     "class": "E"
   },
-  "/biophoton/collaborate/industry": {
+  "/biophoton/collaborate?tab=industry": {
     "class": "C"
   },
-  "/biophoton/collaborate/clinical": {
+  "/biophoton/collaborate?tab=clinical": {
     "class": "C"
   },
-  "/biophoton/collaborate/agricultural": {
+  "/biophoton/collaborate?tab=agricultural": {
     "class": "C"
   },
-  "/biophoton/collaborate/technology": {
+  "/biophoton/collaborate?tab=technology": {
     "class": "C"
   },
-  "/biophoton/fund-research/funding-opportunities": {
+  "/biophoton/fund-research?tab=funding-opportunities": {
     "class": "E"
   },
-  "/biophoton/fund-research/equipment": {
+  "/biophoton/fund-research?tab=equipment": {
     "class": "E",
-    "note": "Reclassified from C (content-gaps task 3.2): the page now lists 16 instruments from equipment.ts (9 before); 1513px at 1920x1080. Owner may ask to revert."
+    "note": "Reclassified from C (content-gaps task 3.2): the page now lists 16 instruments from equipment.ts (9 before); 1513px at 1920x1080. The owner kept it Extended (Q11, 2026-12-30)."
   },
-  "/biophoton/fund-research/sponsor-a-researcher": {
+  "/biophoton/fund-research?tab=sponsor-a-researcher": {
     "class": "C"
   },
-  "/biophoton/fund-research/csr": {
+  "/biophoton/fund-research?tab=csr": {
     "class": "C"
   },
-  "/biophoton/fund-research/philanthropy": {
+  "/biophoton/fund-research?tab=philanthropy": {
     "class": "C"
   },
-  "/biophoton/news-and-events/news": {
+  "/biophoton/news-and-events?tab=news": {
     "class": "C"
   },
-  "/biophoton/news-and-events/events": {
+  "/biophoton/news-and-events?tab=events": {
     "class": "C"
   },
-  "/biophoton/news-and-events/workshops": {
+  "/biophoton/news-and-events?tab=workshops": {
     "class": "C"
   },
-  "/biophoton/news-and-events/announcements": {
+  "/biophoton/news-and-events?tab=announcements": {
     "class": "E"
   },
-  "/biophoton/impact/research-impact": {
+  "/biophoton/impact?tab=research-impact": {
     "class": "C"
   },
-  "/biophoton/impact/annual-reports": {
+  "/biophoton/impact?tab=annual-reports": {
     "class": "C"
   },
-  "/biophoton/impact/funding-reports": {
+  "/biophoton/impact?tab=funding-reports": {
     "class": "C"
   },
-  "/biophoton/contact/general-contact": {
+  "/biophoton/contact?tab=general-contact": {
     "class": "C"
   },
-  "/biophoton/contact/research-collaboration": {
+  "/biophoton/contact?tab=research-collaboration": {
     "class": "E",
-    "note": "Reclassified from C (content-gaps task 14.3): the page now holds a 10-field enquiry form. Owner may ask to revert (open decision Q11)."
+    "note": "Reclassified from C (content-gaps task 14.3): the page now holds a 10-field enquiry form. The owner kept it Extended (Q11, 2026-12-30)."
   },
-  "/biophoton/contact/funding-inquiry": {
+  "/biophoton/contact?tab=funding-inquiry": {
     "class": "E",
-    "note": "Reclassified from C (content-gaps task 14.3): the page now holds a 10-field enquiry form. Owner may ask to revert (open decision Q11)."
+    "note": "Reclassified from C (content-gaps task 14.3): the page now holds a 10-field enquiry form. The owner kept it Extended (Q11, 2026-12-30)."
   }
 }

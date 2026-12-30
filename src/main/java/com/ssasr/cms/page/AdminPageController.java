@@ -88,6 +88,14 @@ public class AdminPageController {
     return service.transition(id, PageStateMachine.Action.RESTORE, request, CurrentUser.of(jwt).id());
   }
 
+  /** Switch the built-in layout of a page off or on (Requirement 14.4). ADMIN only; refused for the interleaved pages. */
+  @PutMapping("/{id}/built-in-layout")
+  @PreAuthorize("hasRole('ADMIN')")
+  public Mono<PageChangeResponse> builtInLayout(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+      @Valid @RequestBody BuiltInLayoutRequest request) {
+    return service.setBuiltInLayout(id, request, CurrentUser.of(jwt).id());
+  }
+
   @DeleteMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
   public Mono<ResponseEntity<Void>> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {

@@ -13,7 +13,7 @@ import java.util.Set;
  * (browsers ignore tabs and line breaks inside an address, so {@code java<TAB>script:} would still run), and an
  * address with a user name or password in it.
  */
-final class LinkTargets {
+public final class LinkTargets {
 
   static final int MAX_LENGTH = 2000;
   private static final Set<String> SCHEMES = Set.of("https", "http", "mailto", "tel");
@@ -21,7 +21,7 @@ final class LinkTargets {
   private LinkTargets() {}
 
   /** Null when the address may be used, otherwise what is wrong with it. */
-  static String problem(String href) {
+  public static String problem(String href) {
     if (href.isEmpty()) {
       return "must not be empty";
     }

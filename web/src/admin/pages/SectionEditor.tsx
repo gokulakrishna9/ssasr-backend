@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
@@ -14,6 +14,8 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import Skeleton from '@mui/material/Skeleton';
+import { findComponent } from '../../cms/components/registry';
 import { useMutation } from '@tanstack/react-query';
 import { deleteSection, updateSection } from '../api/endpoints';
 import type { ClaimWarning, SectionView } from '../api/types';
@@ -25,6 +27,7 @@ import RichTextEditor from '../editor/RichTextEditor';
 import { draftOf, plainText, sameDraft } from './drafts';
 import type { SectionDraft } from './drafts';
 import { fieldLabel } from './labels';
+import LayoutControls from './LayoutControls';
 
 export interface SectionEditorProps {
   section: SectionView;
@@ -68,19 +71,30 @@ export default function SectionEditor({ section, hasCodeContent, orderControls, 
 
   const save = useMutation({
     mutationFn: () =>
-      updateSection(section.id, { version: section.version, placement: draft.placement, heading: draft.heading.trim() || null, body: draft.body, visible: draft.visible }),
+      updateSection(section.id, {
+        version: section.version,
+        placement: draft.placement,
+        heading: draft.heading.trim() || null,
+        // a component section sends its configuration instead of a body (layout spec, Requirement 11)
+        ...(draft.component ? { component: { config: draft.component.config } } : { body: draft.body }),
+        visible: draft.visible,
+        layout: draft.layout,
+      }),
     onSuccess: async (c) => {
       setWarnings(c.warnings);
       await onChanged();
     },
     onError: (e) => {
-      if (isStale(e)) setConflictText(`${draft.heading}\n\n${plainText(draft.body)}`.trim());
+      if (isStale(e)) setConflictText(`${draft.heading}\n\n${draft.component ? JSON.stringify(draft.component.config, null, 2) : plainText(draft.body)}`.trim());
     },
   });
   const remove = useMutation({ mutationFn: () => deleteSection(section.id), onSuccess: () => onChanged() });
   const fields = fieldErrorsOf(save.error);
   const bodyError = Object.entries(fields).find(([k]) => k === 'body' || k.startsWith('body/'));
-  const title = draft.heading.trim() || plainText(draft.body).trim().slice(0, 80) || '(empty section)';
+  const entry = draft.component ? findComponent(draft.component.type) : undefined;
+  const componentError = Object.entries(fields).find(([k]) => k.startsWith('component'));
+  const title = draft.heading.trim() || (draft.component ? entry?.label ?? draft.component.type : plainText(draft.body).trim().slice(0, 80)) || '(empty section)';
+  const ready = !draft.component || !entry || entry.ready(draft.component.config);
 
   return (
     <Accordion defaultExpanded={defaultExpanded} disableGutters variant="outlined" TransitionProps={{ unmountOnExit: true }}>
@@ -124,7 +138,32 @@ export default function SectionEditor({ section, hasCodeContent, orderControls, 
             )}
             <FormControlLabel control={<Switch checked={draft.visible} onChange={(e) => setDraft({ ...draft, visible: e.target.checked })} />} label="Visible to visitors" />
           </Stack>
-          <RichTextEditor key={editorKey} initial={draft.body} label={`Text of section ${title}`} onChange={(body) => setDraft((d) => ({ ...d, body }))} error={bodyError ? `${bodyError[1]} (at ${bodyError[0].replace(/^body\/?/, '') || 'the document'})` : undefined} />
+          {draft.component ? (
+            entry ? (
+              <Box>
+                {componentError && (
+                  <Alert severity="error" sx={{ mb: 1 }}>
+                    {componentError[1]} (at {componentError[0].replace(/^component\.(config\.?)?/, '') || 'the component'})
+                  </Alert>
+                )}
+                <Suspense fallback={<Skeleton variant="rounded" height={160} />}>
+                  <entry.Form
+                    key={editorKey}
+                    idPrefix={`section-${section.id}`}
+                    value={draft.component.config}
+                    onChange={(config: unknown) => setDraft((d) => (d.component ? { ...d, component: { ...d.component, config } } : d))}
+                  />
+                </Suspense>
+              </Box>
+            ) : (
+              <Alert severity="warning">
+                This section is a {draft.component.type} component, which this version of the editor does not know. It can be moved, hidden or deleted.
+              </Alert>
+            )
+          ) : (
+            <RichTextEditor key={editorKey} initial={draft.body} label={`Text of section ${title}`} onChange={(body) => setDraft((d) => ({ ...d, body }))} error={bodyError ? `${bodyError[1]} (at ${bodyError[0].replace(/^body\/?/, '') || 'the document'})` : undefined} />
+          )}
+          <LayoutControls idPrefix={`section-${section.id}`} value={draft.layout} onChange={(layout) => setDraft((d) => ({ ...d, layout }))} />
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
             {isAdmin && (
               <Button color="error" onClick={() => setConfirmDelete(true)} sx={{ mr: 'auto' }}>
@@ -140,7 +179,7 @@ export default function SectionEditor({ section, hasCodeContent, orderControls, 
             >
               Undo changes
             </Button>
-            <Button variant="contained" onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
+            <Button variant="contained" onClick={() => save.mutate()} disabled={!dirty || !ready || save.isPending}>
               {save.isPending ? 'Saving...' : 'Save section'}
             </Button>
           </Box>

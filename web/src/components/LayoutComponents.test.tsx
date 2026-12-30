@@ -156,7 +156,9 @@ describe('PageLayout', () => {
       const body = container.querySelector('[data-layout-body]') as HTMLElement;
       const nav = sideNav() as HTMLElement;
       const main = container.querySelector('main') as HTMLElement;
-      expect(nav.parentElement).toBe(body);
+      // The panel sits in the frame that hides it (layout spec, Requirement 16.1); the frame is beside main.
+      const frame = nav.closest('[data-left-nav-frame]') as HTMLElement;
+      expect(frame.parentElement).toBe(body);
       expect(main.parentElement).toBe(body);
       expect(nav.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(nav.closest('[data-page-transition]')).toBeNull();

@@ -1,6 +1,7 @@
 package com.ssasr.cms.page;
 
 import com.ssasr.cms.common.error.NotFoundException;
+import com.ssasr.cms.component.PublicComponentAssembler;
 import com.ssasr.cms.richtext.PublicBodyAssembler;
 import java.util.HashMap;
 import java.util.List;
@@ -22,12 +23,15 @@ public class PublicPageService {
   private final PageTabRepository tabs;
   private final PageSectionRepository sections;
   private final PublicBodyAssembler assembler;
+  private final PublicComponentAssembler components;
 
-  public PublicPageService(PageRepository pages, PageTabRepository tabs, PageSectionRepository sections, PublicBodyAssembler assembler) {
+  public PublicPageService(PageRepository pages, PageTabRepository tabs, PageSectionRepository sections, PublicBodyAssembler assembler,
+      PublicComponentAssembler components) {
     this.pages = pages;
     this.tabs = tabs;
     this.sections = sections;
     this.assembler = assembler;
+    this.components = components;
   }
 
   /**
@@ -65,13 +69,24 @@ public class PublicPageService {
         .flatMap(t -> {
           List<PublicPages.VisibleTab> visible = PublicPages.visibleTabs(t.getT1(), t.getT2());
           List<PageSection> shown = visible.stream().flatMap(v -> v.sections().stream()).toList();
-          List<JsonNode> stored = shown.stream().map(s -> SectionView.parseBody(s.getBody())).toList();
-          return assembler.assembleAll(stored).map(assembled -> {
+          List<PageSection> texts = shown.stream().filter(s -> s.getKind() != SectionKind.COMPONENT).toList();
+          List<PageSection> widgets = shown.stream().filter(s -> s.getKind() == SectionKind.COMPONENT).toList();
+          List<JsonNode> stored = texts.stream().map(s -> SectionView.parseBody(s.getBody())).toList();
+          List<PublicComponentAssembler.Stored> storedComponents = widgets.stream()
+              .map(s -> new PublicComponentAssembler.Stored(s.getComponentType(), SectionView.parseBody(s.getComponentConfig()))).toList();
+          return Mono.zip(assembler.assembleAll(stored), components.assembleAll(storedComponents)).map(assembled -> {
             Map<Long, JsonNode> bodies = new HashMap<>();
-            for (int i = 0; i < shown.size(); i++) {
-              bodies.put(shown.get(i).getId(), assembled.get(i));
+            for (int i = 0; i < texts.size(); i++) {
+              bodies.put(texts.get(i).getId(), assembled.getT1().get(i));
             }
-            return new Served<>(etag, PublicPages.content(page, visible, bodies));
+            Map<Long, JsonNode> configs = new HashMap<>();
+            for (int i = 0; i < widgets.size(); i++) {
+              JsonNode config = assembled.getT2().get(i);
+              if (config != null) {
+                configs.put(widgets.get(i).getId(), config);
+              }
+            }
+            return new Served<>(etag, PublicPages.content(page, visible, bodies, configs));
           });
         });
   }

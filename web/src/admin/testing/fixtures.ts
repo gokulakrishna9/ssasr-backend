@@ -1,15 +1,16 @@
+import { DEFAULT_LAYOUT } from '../../cms/layout/types';
 import type { Media, PageDetail, PageView, SectionView, TabDetailView } from '../api/types';
 
 export const pageView = (over: Partial<PageView> = {}): PageView => ({
   id: 5, site: 'MAIN', path: '/about', kind: 'CONTENT', linkTarget: null, parentId: null, title: 'About SSASR', menuLabel: 'About',
-  showInMenu: true, sortOrder: 20, metaDescription: 'About the society', state: 'PUBLISHED', version: 3,
+  showInMenu: true, sortOrder: 20, metaDescription: 'About the society', state: 'PUBLISHED', tabStyle: 'STANDARD', builtInLayout: false, version: 3,
   createdAt: '2026-12-28T10:00:00Z', updatedAt: '2026-12-28T10:00:00Z', updatedBy: 1, ...over,
 });
 
 const para = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 
 export const sectionView = (id: number, over: Partial<SectionView> = {}): SectionView => ({
-  id, tabId: 50, placement: 'TOP', sortOrder: id * 10, heading: `Heading ${id}`, body: para(`Body ${id}`), visible: true, version: 2,
+  id, tabId: 50, placement: 'TOP', sortOrder: id * 10, heading: `Heading ${id}`, body: para(`Body ${id}`), visible: true, layout: DEFAULT_LAYOUT, version: 2,
   updatedAt: '2026-12-28T10:00:00Z', ...over,
 });
 

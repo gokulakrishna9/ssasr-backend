@@ -7,8 +7,8 @@ export interface DocumentMetaValue {
 }
 
 export interface DocumentMetaProps {
-  /** Metadata for a router path (pathname without the base path). */
-  resolve: (path: string) => DocumentMetaValue;
+  /** Metadata for a router path (pathname without the base path) and the selected Tab (`?tab=`, Requirement 17.8). */
+  resolve: (path: string, tab: string | null) => DocumentMetaValue;
 }
 
 /** Creates or updates one <meta> tag in the document head. */
@@ -23,19 +23,20 @@ function setMeta(attr: 'name' | 'property', key: string, content: string) {
 }
 
 /**
- * Sets the page title, description and Open Graph tags on every route change
+ * Sets the page title, description and Open Graph tags on every route and Tab change
  * (content-gaps Req 11.1 to 11.3). Renders nothing. No dependency is needed for this.
  */
 export default function DocumentMeta({ resolve }: DocumentMetaProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const tab = new URLSearchParams(search).get('tab');
   useEffect(() => {
-    const meta = resolve(pathname);
+    const meta = resolve(pathname, tab);
     document.title = meta.title;
     setMeta('name', 'description', meta.description);
     setMeta('property', 'og:title', meta.title);
     setMeta('property', 'og:description', meta.description);
     setMeta('property', 'og:url', window.location.href);
     setMeta('property', 'og:type', 'website');
-  }, [pathname, resolve]);
+  }, [pathname, tab, resolve]);
   return null;
 }

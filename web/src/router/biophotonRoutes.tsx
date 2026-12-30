@@ -1,24 +1,17 @@
-import type { ComponentType } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { BIOPHOTON_BASE } from "../data/biophoton/navigation";
 import type { BiophotonSection } from "../data/biophoton/navigation";
 import biophotonSections from "../data/biophoton/navigation";
 import researchers from "../data/biophoton/researchers";
+import BuiltInTabsPage from "../cms/BuiltInTabsPage";
+import { findBiophotonPage } from "../cms/builtInTabs";
 import CmsPageRoute from "../cms/CmsPageRoute";
 import BiophotonHomePage from "../pages/biophoton/BiophotonHomePage";
 import ResearcherProfile from "../pages/biophoton/ResearcherProfile";
 import NotFoundPage from "../pages/NotFoundPage";
 
-type PageModule = { default: ComponentType };
-
-// Every page file under src/pages/biophoton is registered here; routes are looked up by the
-// `component` name in the navigation data, so adding a data entry adds its route.
-const pageModules = import.meta.glob<PageModule>("../pages/biophoton/*.tsx", { eager: true });
-
-export function findBiophotonPage(name: string): ComponentType | undefined {
-  return pageModules[`../pages/biophoton/${name}.tsx`]?.default;
-}
+export { findBiophotonPage };
 
 /** Strips the leading slash and the /biophoton prefix so the path is relative to the parent route. */
 function toChildPath(path: string): string {
@@ -31,25 +24,26 @@ function ResearcherProfileRoute() {
   return researchers.some((r) => r.id === researcherId) ? <ResearcherProfile /> : <NotFoundPage />;
 }
 
-/** Builds the route objects for the BioPhoton section: home, section redirects, and sub-pages. */
+/**
+ * Builds the route objects for the BioPhoton site: the home page and one route per section page, which shows its
+ * former sub-pages as Tabs (Requirement 17.5). The old sub-page addresses redirect to the Tabs (`legacyRedirects`).
+ */
 export function createBiophotonRoutes(sections: BiophotonSection[] = biophotonSections): RouteObject[] {
   const routes: RouteObject[] = [{ path: "biophoton", element: <CmsPageRoute path={BIOPHOTON_BASE} fallback={<BiophotonHomePage />} /> }];
 
   for (const section of sections) {
     if (section.items.length === 0) continue;
-    routes.push({
-      path: `biophoton/${toChildPath(section.path)}`,
-      element: <CmsPageRoute path={section.path} fallback={<Navigate to={section.items[0].path} replace />} />,
-    });
     for (const item of section.items) {
-      const Page = findBiophotonPage(item.component);
-      if (!Page) {
+      if (!findBiophotonPage(item.component)) {
         throw new Error(`BioPhoton navigation item "${item.id}" names a missing page component: ${item.component}`);
       }
-      routes.push({ path: `biophoton/${toChildPath(item.path)}`, element: <CmsPageRoute path={item.path} fallback={<Page />} /> });
     }
+    routes.push({
+      path: `biophoton/${toChildPath(section.path)}`,
+      element: <CmsPageRoute path={section.path} tabsPage fallback={<BuiltInTabsPage sectionPath={section.path} />} />,
+    });
   }
-  // Static sub-page paths (for example researchers/scientists) rank above this dynamic segment.
+  // The old sub-page paths (for example researchers/scientists) are static redirects and rank above this segment.
   routes.push({ path: "biophoton/researchers/:researcherId", element: <ResearcherProfileRoute /> });
   return routes;
 }

@@ -43,20 +43,26 @@ const biophotonHome: PageMeta = {
     "SSASR's research on ultra-weak photon emission (biophotons): research areas, technology, facilities, researchers, publications and ways to collaborate.",
 };
 
+/** The key of a section page's Tab: `<section path>?tab=<slug>`, the slug being the last segment of the old path. */
+const tabKeyOf = (sectionPath: string, itemPath: string) => `${sectionPath}?tab=${itemPath.slice(itemPath.lastIndexOf("/") + 1)}`;
+
 /**
- * BioPhoton sub-pages: built from the navigation data, so a new page gets its metadata with its menu entry.
- * The section is part of the title because labels repeat across sections (for example "Imaging").
+ * BioPhoton section pages and their Tabs (the former sub-pages, Requirement 17.8): built from the navigation data, so
+ * a new Tab gets its metadata with its menu entry. A Tab keeps the title of its sub-page; the section is part of it
+ * because labels repeat across sections (for example "Imaging"). The description is the section page's. The section
+ * page's own address shows its first Tab, so it has that Tab's title.
  */
 const biophotonMeta: Record<string, PageMeta> = Object.fromEntries(
-  biophotonSections.flatMap((section) =>
-    section.items.map((item) => [
-      item.path,
-      {
-        title: suffix(`${item.label} – ${section.label}`),
-        description: `${item.label}, in the ${section.label} section of SSASR's BioPhoton research site on ultra-weak photon emission.`,
-      },
-    ]),
-  ),
+  biophotonSections
+    .filter((section) => section.items.length > 0)
+    .flatMap((section) => {
+      const description = `The ${section.label} section of SSASR's BioPhoton research site on ultra-weak photon emission.`;
+      const tabs = section.items.map((item): [string, PageMeta] => [
+        tabKeyOf(section.path, item.path),
+        { title: suffix(`${item.label} – ${section.label}`), description },
+      ]);
+      return [[section.path, tabs[0][1]], ...tabs];
+    }),
 );
 
 export const pageMeta: Record<string, PageMeta> = {
@@ -65,6 +71,11 @@ export const pageMeta: Record<string, PageMeta> = {
   ...biophotonMeta,
 };
 
+/** The built-in metadata of a section page's Tab, if the website knows the Tab. */
+export function knownTabMeta(path: string, slug: string): PageMeta | undefined {
+  return pageMeta[`${path}?tab=${slug}`];
+}
+
 export const notFoundMeta: PageMeta = {
   title: suffix("Page Not Found"),
   description: "The page you were looking for could not be found on the SSASR website.",
@@ -72,10 +83,10 @@ export const notFoundMeta: PageMeta = {
 
 const profilePrefix = `${BIOPHOTON_BASE}/researchers/`;
 
-/** Metadata for any path: listed routes, researcher profiles, then the not-found page. */
-export function resolveMeta(path: string): PageMeta {
+/** Metadata for any path and selected Tab: listed Tabs, listed routes, researcher profiles, then the not-found page. */
+export function resolveMeta(path: string, tab?: string | null): PageMeta {
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
-  const listed = pageMeta[clean];
+  const listed = (tab ? knownTabMeta(clean, tab) : undefined) ?? pageMeta[clean];
   if (listed) return listed;
   if (clean.startsWith(profilePrefix)) {
     const person = researchers.find((r) => r.id === clean.slice(profilePrefix.length));

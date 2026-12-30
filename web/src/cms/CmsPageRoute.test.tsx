@@ -350,10 +350,8 @@ describe('BioPhoton pages (PageShell)', () => {
 });
 
 describe('pages that keep their built-in layout', () => {
-  it('shows the built-in page for a listed path without asking the CMS', () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-    render(
+  function showMembers() {
+    return render(
       <ThemeProvider theme={theme}>
         <MemoryRouter initialEntries={['/members']}>
           <Routes>
@@ -362,10 +360,55 @@ describe('pages that keep their built-in layout', () => {
         </MemoryRouter>
       </ThemeProvider>,
     );
+  }
+  const members = (builtInLayout: boolean | undefined) =>
+    page({ path: '/members', title: 'Members', builtInLayout, tabs: [{ slug: 'main', title: 'Main', hasCodeContent: false, sections: [section(1, 'TOP', 'Patrons', 'CMS members text')] }] });
+
+  // Layout spec, Requirement 14.2: the backend's setting decides; the website's list decides only without an answer.
+  it('shows a listed page built-in at once, without a skeleton, while it asks the CMS', () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+    showMembers();
     expect(screen.getByText('Built-in members')).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('cms-loading')).toBeNull();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/pages?path=%2Fmembers');
   });
 
+  it('keeps the built-in page when the CMS says the page keeps its built-in layout', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(members(true))));
+    showMembers();
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Built-in members')).toBeInTheDocument();
+    expect(screen.queryByText('CMS members text')).toBeNull();
+  });
+
+  it('shows the sections of a listed page once an admin has switched its built-in layout off', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(members(false))));
+    showMembers();
+    expect(await screen.findByText('CMS members text')).toBeInTheDocument();
+    expect(screen.queryByText('Built-in members')).toBeNull();
+  });
+
+  it('shows the built-in page for a page the CMS marks built-in, even when the website does not list it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(page({ builtInLayout: true }))));
+    show('/about');
+    await waitFor(() => expect(screen.getByText('Built-in page')).toBeInTheDocument());
+    expect(screen.queryByText('CMS text one')).toBeNull();
+  });
+
+  it('falls back to the list when the backend does not say (an older backend) or does not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(members(undefined))));
+    showMembers();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Built-in members')).toBeInTheDocument();
+    cleanup();
+    clearCmsCache();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer({ status: 404, title: 'Not found' }, 404)));
+    showMembers();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Built-in members')).toBeInTheDocument();
+  });
   it('lists only page routes of the site', () => {
     const routes = Object.keys(inventory);
     for (const path of builtInLayoutPaths) expect(routes, path).toContain(path);

@@ -350,15 +350,14 @@ class PageApiTest extends ContentApiTest {
   @Test
   void aPageCannotBecomeItsOwnAncestor() {
     long top = createGroup("/top", null);
-    long middle = createGroup("/top/middle", top);
-    long bottom = createGroup("/top/middle/bottom", middle);
+    long middle = createChild("/top/middle", top);
 
     Map<String, Object> self = updateBody(0, "/top", "Group /top");
     self.put("parentId", top);
     assertThat(errorFields(json(send("PUT", PAGES + "/" + top, editor, self), 400))).contains("parentId");
 
     Map<String, Object> loop = updateBody(0, "/top", "Group /top");
-    loop.put("parentId", bottom);
+    loop.put("parentId", middle);
     assertThat(errorFields(json(send("PUT", PAGES + "/" + top, editor, loop), 400))).contains("parentId");
     assertThat(pageRepo.findById(top).block().getParentId()).isNull();
   }
@@ -424,7 +423,7 @@ class PageApiTest extends ContentApiTest {
   @Test
   void aPublishedParentCannotBeArchivedOrDeletedWhileAChildIsPublished() {
     long parent = createGroup("/parent", null);
-    long child = createGroup("/parent/child", parent);
+    long child = createChild("/parent/child", parent);
     json(send("POST", PAGES + "/" + parent + "/publish", editor, null), 200);
     json(send("POST", PAGES + "/" + child + "/publish", editor, null), 200);
 
@@ -440,7 +439,7 @@ class PageApiTest extends ContentApiTest {
   @Test
   void aPageWithAnyChildCannotBeDeleted() {
     long parent = createGroup("/parent", null);
-    long child = createGroup("/parent/child", parent);
+    long child = createChild("/parent/child", parent);
     JsonNode refused = json(send("DELETE", PAGES + "/" + parent, admin, null), 409);
     assertThat(refused.get("detail").asString()).contains("child pages");
     send("DELETE", PAGES + "/" + child, admin, null).expectStatus().isNoContent();

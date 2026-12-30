@@ -34,7 +34,7 @@ class MediaServiceFailureTest {
   void theFileIsRemovedWhenTheDatabaseInsertFails() throws Exception {
     SsasrProperties d = TestProps.defaults();
     LocalDiskMediaStorage storage = new LocalDiskMediaStorage(new SsasrProperties(d.jwt(), dir.toString(), d.allowedOrigins(),
-        d.claimTerms(), d.login(), d.seed(), d.bootstrapAdmin(), d.security()));
+        d.claimTerms(), d.login(), d.seed(), d.bootstrapAdmin(), d.security(), d.web()));
     MediaRepository repository = mock(MediaRepository.class);
     when(repository.save(any(Media.class))).thenReturn(Mono.error(new IllegalStateException("database is down")));
     MediaService service = new MediaService(repository, mock(MediaSearchRepository.class), mock(SectionMediaRepository.class),

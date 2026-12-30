@@ -5,7 +5,7 @@ import type { ContainerProps } from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import PageTitle from '../PageTitle';
 import PageContainer from '../PageContainer';
-import { ShownAsSubtitleProvider, subtitleSection, useCmsPage } from '../../cms/CmsContext';
+import { ShownAsSubtitleProvider, subtitleSection, useCmsPage, useTabBarSlot } from '../../cms/CmsContext';
 import CmsTabSections from '../../cms/CmsTabSections';
 import RichText from '../../cms/richtext/RichText';
 import type { WithSx } from '../../layout/types';
@@ -33,11 +33,14 @@ export interface PageShellProps extends WithSx {
  */
 export default function PageShell({ title, subtitle, breadcrumbs, children, maxWidth = false, sx }: PageShellProps) {
   const cms = useCmsPage();
+  // On a section page, the Tab bar of its former sub-pages sits right under the title bar (Requirement 17.5).
+  const tabBar = useTabBarSlot();
   const crumbs = (breadcrumbs ?? []).map((c) => ({ label: c.label, path: c.to }));
   const cmsSubtitle = cms && subtitle ? subtitleSection(cms) : null;
   const hasCode = cms ? cms.tabs.some((t) => t.hasCodeContent) : true;
   const content = (
-    <Box pt={4} pb={8}>
+    <Box pt={tabBar ? 0 : 4} pb={8}>
+      {tabBar}
       {cmsSubtitle ? (
         <Typography variant="subtitle1" component="div" color="text.secondary" sx={{ mb: 3, '& p': { m: 0, color: 'inherit', textAlign: 'inherit' } }} data-card-exempt="page subtitle">
           <RichText doc={cmsSubtitle.body} />

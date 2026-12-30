@@ -8,9 +8,12 @@ spring:
     exclude:
       # Login is our own endpoint (auth package). No generated user, no HTTP Basic.
       - org.springframework.boot.security.autoconfigure.ReactiveUserDetailsServiceAutoConfiguration
-  codec:
-    # JSON request bodies. A rich-text body may be 200 KB; larger bodies are answered with HTTP 413.
-    max-in-memory-size: 256KB
+  http:
+    codecs:
+      # JSON request bodies. A rich-text body may be 200 KB and a component configuration 256 KB (layout spec,
+      # Requirement 11.5), plus the other fields of the section; larger bodies are answered with HTTP 413.
+      # (Spring Boot 4 name; the earlier spring.codec key had no effect, and the 256 KB default applied.)
+      max-in-memory-size: 320KB
   webflux:
     multipart:
       # Image uploads (POST /api/v1/admin/media). The service refuses files over 5 MB with a 413; these limits
@@ -34,6 +37,12 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  # Text responses of 1 KB and more, when the browser accepts it. Images, videos and PDF files are not listed:
+  # they are compressed already, and their byte ranges must stay exact.
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/problem+json,image/svg+xml,text/plain
 
 management:
   endpoints:
@@ -92,3 +101,6 @@ ssasr:
     hsts: false
     secure-cookies: true
     bcrypt-strength: 12
+  web:
+    # The website build to serve (web/dist). The Docker image sets it; without it only the API is served.
+    dir: ${SSASR_WEB_DIR:}

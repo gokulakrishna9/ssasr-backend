@@ -6,6 +6,7 @@ import { resetSession } from '../api/session';
 import { pageDetail, pageList, pageView, sectionView, tabView } from '../testing/fixtures';
 import { loginBody, mockApi, problem } from '../testing/mockApi';
 import { renderAdmin } from '../testing/renderAdmin';
+import { EMPTY_DOC } from './drafts';
 import { previewTabs } from './PagePreview';
 import { moved } from './SectionList';
 
@@ -54,7 +55,7 @@ describe('sections', () => {
     expect(screen.getByText(/You have changes that are not saved/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save section' }));
     await waitFor(() => expect(m.of('PUT', '/admin/sections/1')).toHaveLength(1));
-    expect(m.of('PUT', '/admin/sections/1')[0].body).toEqual({ version: 2, placement: 'TOP', heading: 'New heading', body: sectionView(1).body, visible: true });
+    expect(m.of('PUT', '/admin/sections/1')[0].body).toEqual({ version: 2, placement: 'TOP', heading: 'New heading', body: sectionView(1).body, visible: true, layout: sectionView(1).layout });
   });
 
   it('shows the claim terms of a saved section', async () => {
@@ -100,11 +101,13 @@ describe('sections', () => {
     expect(moved([1, 2, 3], 1, 1)).toEqual([2, 1, 3]);
   });
 
-  it('adds a section to the placement', async () => {
+  it('adds a text section to the placement', async () => {
     const created = sectionView(9, { heading: null });
     const m = mockApi({ ...base(), 'POST /admin/tabs/50/sections': { status: 201, body: { section: created, warnings: [] } } });
     renderAdmin('/admin/pages/5');
+    // Updated in place for the layout spec (Requirement 11.9): "Add section" is a menu of Text and the component types.
     await userEvent.click(await screen.findByRole('button', { name: /^Add section/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Text' }));
     await waitFor(() => expect(m.of('POST', '/admin/tabs/50/sections')).toHaveLength(1));
     expect(m.of('POST', '/admin/tabs/50/sections')[0].body).toEqual({ placement: 'TOP', heading: null, body: { type: 'doc', content: [{ type: 'paragraph' }] }, visible: true });
   });
@@ -172,7 +175,7 @@ describe('the page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save page' }));
     await waitFor(() => expect(m.of('PUT', '/admin/pages/5')).toHaveLength(1));
     expect(m.of('PUT', '/admin/pages/5')[0].body).toEqual({
-      version: 3, site: 'MAIN', path: '/about', parentId: null, title: 'About us', menuLabel: 'About', showInMenu: true, sortOrder: 20, metaDescription: 'About the society',
+      version: 3, site: 'MAIN', path: '/about', parentId: null, title: 'About us', menuLabel: 'About', showInMenu: true, sortOrder: 20, metaDescription: 'About the society', tabStyle: 'STANDARD',
     });
   });
 
@@ -185,15 +188,15 @@ describe('the page', () => {
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
   });
 
-  it('says when the site keeps the built-in layout of the page', async () => {
-    mockApi(base('ADMIN', pageDetail({ page: pageView({ path: '/members' }) })));
+  it('says when the site keeps the built-in layout of the page (its builtInLayout setting, layout spec 14)', async () => {
+    mockApi(base('ADMIN', pageDetail({ page: pageView({ path: '/members', builtInLayout: true }) })));
     renderAdmin('/admin/pages/5');
-    expect(await screen.findByText(/keeps showing the built-in layout and text of this page/)).toBeInTheDocument();
+    expect(await screen.findByText(/shows the built-in layout and text of this page/)).toBeInTheDocument();
     cleanup();
     mockApi(base('ADMIN', pageDetail({ page: pageView({ path: '/about' }) })));
     renderAdmin('/admin/pages/5');
     await screen.findByRole('heading', { name: 'About SSASR', level: 1 });
-    expect(screen.queryByText(/keeps showing the built-in layout/)).toBeNull();
+    expect(screen.queryByText(/shows the built-in layout and text/)).toBeNull();
   });
 
   it('shows the claim terms of the page', async () => {
@@ -235,7 +238,7 @@ describe('preview', () => {
         tabView({ id: 51, slug: 'hidden', visible: false }),
       ],
     });
-    const drafts = new Map([[2, { heading: 'Draft heading', body: sectionView(2).body, visible: true, placement: 'TOP' as const }]]);
+    const drafts = new Map([[2, { heading: 'Draft heading', body: sectionView(2).body ?? EMPTY_DOC, visible: true, placement: 'TOP' as const, layout: sectionView(2).layout }]]);
     const tabs = previewTabs(detail, drafts);
     expect(tabs.map((t) => t.slug)).toEqual(['main']);
     expect(tabs[0].sections.map((s) => [s.id, s.heading])).toEqual([[2, 'Draft heading'], [1, 'Heading 1']]);

@@ -58,7 +58,7 @@ const homeContent = {
     phone: "+91 8762 261 769",
     email: "info@ssasr.org"
   },
-  // Off until the owner accepts the extra height on /biophoton (open decision Q10, F-006; design A9).
+  // Off: it would add height to /biophoton, already over its budget (F-006; design A9). The owner kept this default (Q10, 2026-12-30).
   showPeopleSection: false as boolean
 };
 

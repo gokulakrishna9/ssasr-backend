@@ -368,8 +368,7 @@ class PublicApiTest extends ContentApiTest {
     long home = pageIn("/", null, 10, true, "CONTENT");
     long history = pageIn("/about/history", about, 20, true, "CONTENT");
     long team = pageIn("/about/team", about, 10, true, "CONTENT");
-    long deep = pageIn("/about/team/deep", team, 0, true, "CONTENT");
-    for (long id : List.of(about, home, history, team, deep)) {
+    for (long id : List.of(about, home, history, team)) {
       publish(id);
     }
 
@@ -379,7 +378,7 @@ class PublicApiTest extends ContentApiTest {
     assertThat(aboutNode.get("kind").asString()).isEqualTo("GROUP");
     assertThat(aboutNode.get("label").asString()).isEqualTo("Title /about");
     assertThat(texts(aboutNode.get("children"), "path")).containsExactly("/about/team", "/about/history");
-    assertThat(texts(aboutNode.get("children").get(0).get("children"), "path")).containsExactly("/about/team/deep");
+    assertThat(aboutNode.get("children").get(0).get("children")).isEmpty(); // two levels (Requirement 17.12)
     assertThat(tree.get(0).get("children")).isEmpty();
     assertThat(tree.get(0).has("linkTarget")).isFalse();
   }
@@ -417,16 +416,15 @@ class PublicApiTest extends ContentApiTest {
   void anUnpublishedParentHidesItsWholeSubtree() {
     long parent = pageIn("/parent", null, 0, true, "GROUP");
     long child = pageIn("/parent/child", parent, 0, true, "CONTENT");
-    long grandchild = pageIn("/parent/child/grandchild", child, 0, true, "CONTENT");
-    for (long id : List.of(parent, child, grandchild)) {
+    for (long id : List.of(parent, child)) {
       publish(id);
     }
-    assertThat(servedNavigation().get(0).get("children").get(0).get("children")).hasSize(1);
+    assertThat(servedNavigation().get(0).get("children")).hasSize(1);
 
     clock.advance(Duration.ofMinutes(1));
     json(send("POST", ADMIN_PAGES + "/" + parent + "/unpublish", editor, null), 200);
-    assertThat(servedNavigation()).isEmpty(); // child and grandchild are still published, but not shown
-    servedPage("/parent/child/grandchild").get("path"); // and still served under their own address
+    assertThat(servedNavigation()).isEmpty(); // the child is still published, but not shown
+    servedPage("/parent/child").get("path"); // and still served under its own address
   }
 
   @Test

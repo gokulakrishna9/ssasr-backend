@@ -53,14 +53,15 @@ describe('BackButton visibility', () => {
   });
 
   it('is hidden when the first entry of the visit is a redirect', async () => {
-    const { router } = await renderApp('/biophoton/about', { direct: true });
-    expect(router.state.location.pathname).toBe('/biophoton/about/about-ssasr');
+    // An old sub-page address redirects to its Tab (layout spec, Requirement 17.9).
+    const { router } = await renderApp('/biophoton/about/history', { direct: true });
+    expect(router.state.location.pathname + router.state.location.search).toBe('/biophoton/about?tab=history');
     expect(backButton()).toBeNull();
   });
 
   it('is shown when a redirect is reached from another page, and goes back to that page', async () => {
-    const { router } = await renderApp('/biophoton/about', { direct: false });
-    expect(router.state.location.pathname).toBe('/biophoton/about/about-ssasr');
+    const { router } = await renderApp('/biophoton/about/history', { direct: false });
+    expect(router.state.location.pathname + router.state.location.search).toBe('/biophoton/about?tab=history');
     expect(screen.getAllByTestId('back-button')).toHaveLength(1);
     await userEvent.click(screen.getByTestId('back-button'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));

@@ -93,6 +93,13 @@ abstract class ContentApiTest extends ApiTest {
     return json(send("POST", "/api/v1/admin/pages", editor, body), 201).get("page").get("id").asLong();
   }
 
+  /** Creates a CONTENT page below {@code parentId} (navigation is one level deep, so the parent is a top-level page). */
+  protected long createChild(String path, long parentId) {
+    Map<String, Object> body = pageBody(path, "Title of " + path);
+    body.put("parentId", parentId);
+    return json(send("POST", "/api/v1/admin/pages", editor, body), 201).get("page").get("id").asLong();
+  }
+
   protected long firstTabId(long pageId) {
     return get("/api/v1/admin/pages/" + pageId).get("tabs").get(0).get("id").asLong();
   }

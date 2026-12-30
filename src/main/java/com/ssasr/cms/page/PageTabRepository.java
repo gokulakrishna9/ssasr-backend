@@ -19,6 +19,8 @@ public interface PageTabRepository extends ReactiveCrudRepository<PageTab, Long>
 
   Mono<Long> countByPageId(Long pageId);
 
+  Mono<Boolean> existsByLegacyPath(String legacyPath);
+
   /** Reordering renumbers without changing the version, so an editor who has a tab open is not told it changed. */
   @Modifying
   @Query("UPDATE page_tab SET sort_order = :sortOrder WHERE id = :id")

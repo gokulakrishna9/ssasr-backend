@@ -1,6 +1,6 @@
 # ssasr-backend
 
-Content management backend for the SSASR website. It stores pages, tabs, sections (rich text) and images in MySQL and serves them to the React app in `../ssasr/ssasr-unified`. Editors manage the content through the `/admin` screens of that app.
+Content management backend for the SSASR website. It stores pages, tabs, sections (rich text) and images in MySQL, and serves them together with the React app in `web/` (copied from `../ssasr/ssasr-unified`, which is now a reference copy). Editors manage the content through the `/admin` screens of that app. For work on the website itself, run `npm start` in `web/`; its dev server forwards `/api` to the backend on port 8080.
 
 Java 21, Spring Boot 4.2 (WebFlux), Spring Data R2DBC, MySQL 8.4, Flyway.
 
@@ -60,10 +60,11 @@ A variable marked "required" has no default: the application does not start with
 | `SSASR_DB_PASSWORD` | Password of that account. | required |
 | `SSASR_JWT_SECRET` | Secret that signs access tokens. At least 32 bytes. `prod` refuses to start with a shorter one or the development default. | `dev`: a development value |
 | `SSASR_IMAGE_DIR` | Directory for uploaded images. | `./data/images` (Docker: `/data/images`) |
-| `SSASR_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API. Leave empty when the site and the API share one origin through nginx. No wildcards in `prod`. | empty (`dev`: the two Vite ports) |
+| `SSASR_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API from another origin. Only for development (the Vite servers). Must be empty in `prod`: the backend serves the website and the API on one origin, and `prod` refuses to start otherwise. | empty (`dev`: the two Vite ports) |
 | `SSASR_BOOTSTRAP_ADMIN_EMAIL`, `SSASR_BOOTSTRAP_ADMIN_PASSWORD` | Create the first ADMIN when the user table is empty. See the next section. | empty |
 | `SSASR_SEED` | `true` loads the website's current text (80 pages, 266 sections, 19 images) at start-up. Only what is missing is created; an existing page or image is never changed, so it is safe to leave on. See "Seed". | `false` |
-| `SSASR_WEB_BIND`, `SSASR_WEB_PORT` | Only for `docker-compose.site.yml`: the host address and port of the website. Use `0.0.0.0` only when nothing else on the host terminates TLS in front of it. | `127.0.0.1`, `8080` |
+| `SSASR_WEB_DIR` | Folder of the website build (`web/dist`) that the backend serves. Set by the Docker image (`/app/web`). Without it, or without a usable `index.html`, only the API is served. | empty (API only) |
+| `SSASR_WEB_BIND`, `SSASR_WEB_PORT` | Only for `docker-compose.site.yml`: the host address and port of the site. Use `0.0.0.0` only when nothing else on the host terminates TLS in front of it. | `127.0.0.1`, `8080` |
 
 Other settings are under `ssasr.*` in `src/main/resources/application.yml`: token lifetimes (`jwt.access-ttl` 15 minutes, `jwt.refresh-ttl` 7 days), the login lock (`login.max-failures` 5, `login.lock-minutes` 15), `security.bcrypt-strength` (12; the prod profile refuses less than 10), `security.secure-cookies` (true; only the dev profile turns it off) and the claim-term list.
 
@@ -98,24 +99,34 @@ The database and the image directory belong together: a page can refer to an ima
 
 ## Deploy and first start
 
-The Docker image (`Dockerfile`) runs as a non-root user on port 8080 with the `prod` profile. The nginx of `ssasr-unified` serves the website and proxies `/api/` to the backend, so the browser sees one origin and no cross-origin access is needed. `docker-compose.site.yml` runs the three containers this way: only the website has a host port; the backend and MySQL are reachable only inside the compose network. See the design document, "Deployment".
+One Docker image holds the whole site: the `Dockerfile` builds the website in `web/` with Node, the backend with Maven, and runs the jar with the website files as a non-root user on port 8080 in the `prod` profile. The backend serves the website and the API on one origin, so the browser needs no cross-origin access; there is no nginx. `docker-compose.site.yml` runs MySQL and this one container; only the container has a host port. See the spec `.kiro/specs/ssasr-single-image-and-layout`.
 
 1. Create `.env` (`copy .env.example .env`) and set:
    - `SSASR_DB_PASSWORD`, `SSASR_DB_ROOT_PASSWORD`: long random values.
    - `SSASR_JWT_SECRET`: at least 32 random bytes. The `prod` profile refuses to start with a shorter value or the development default.
    - `SSASR_BOOTSTRAP_ADMIN_EMAIL`, `SSASR_BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters): the first ADMIN.
    - `SSASR_SEED=true`: loads the website's current text.
-2. Start everything. `ssasr-unified` must be at `../ssasr/ssasr-unified`; its image is built as `ssasr-site-web`:
+   - Leave `SSASR_ALLOWED_ORIGINS` unset: the `prod` profile refuses to start when it lists an origin.
+2. Build and start:
    ```
    docker compose -f docker-compose.yml -f docker-compose.site.yml up -d --build
    ```
-   The backend waits for MySQL, runs the migrations, creates the ADMIN and loads the seed. Follow it with `docker compose -f docker-compose.yml -f docker-compose.site.yml logs -f backend`.
+   The image is named `ssasr-site`. Behind a proxy or antivirus that re-signs HTTPS (for example Norton's "Web/Mail Shield"), build it first with its root certificate (PEM, exported from the Windows certificate store) as a build secret: `docker build --secret id=extra_ca,src=path\to\ca.pem -t ssasr-site .` (the certificate is not stored in the image). The backend waits for MySQL, runs the migrations, creates the ADMIN and loads the seed. Follow it with `docker compose -f docker-compose.yml -f docker-compose.site.yml logs -f backend`.
 3. Open `http://localhost:8080` (the website) and `http://localhost:8080/admin`. Sign in with the bootstrap account; the admin screens ask for a new password first.
 4. Remove `SSASR_BOOTSTRAP_ADMIN_PASSWORD` from `.env`. `SSASR_SEED` can stay on (a second run changes nothing) or be removed. Apply the change with the same `up -d` command.
 
-On a server, put TLS in front of the web port (a host nginx, Caddy or a load balancer) and keep `SSASR_WEB_BIND` at `127.0.0.1` behind it. The refresh cookie is `Secure`: browsers send it over plain http only to `localhost`, so without TLS the admin session is not kept. Back up the `mysql-data` and `images` volumes together (see "Backups").
+Back up the `mysql-data` and `images` volumes together (see "Backups").
 
-If the backend is down, the website still works: `/api` answers 502 and every page shows its built-in content. nginx starts without the backend too, because it looks the backend up at request time.
+### TLS proxy
+
+On a server, put TLS in front of the container (a host nginx, Caddy or a load balancer) and keep `SSASR_WEB_BIND` at `127.0.0.1`, so that only the proxy reaches the port. The refresh cookie is `Secure`: browsers send it over plain http only to `localhost`, so without TLS the admin session is not kept.
+
+The proxy must pass the public host and scheme. The `prod` profile trusts `X-Forwarded-Proto` and `X-Forwarded-Host` (`server.forward-headers-strategy: framework`); the backend compares them with the browser's `Origin` and refuses data-changing API requests from other sites with 403 (`CROSS_SITE_REQUEST`). Without these headers every sign-in through the proxy is refused.
+
+- nginx: `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-Host $host; client_max_body_size 6m;`
+- Caddy: `reverse_proxy 127.0.0.1:8080` sends `X-Forwarded-Proto` and `X-Forwarded-Host` by default.
+
+If the database is down, the website still loads: the backend serves the website files without the database, and every page shows its built-in content.
 
 ## Seed
 

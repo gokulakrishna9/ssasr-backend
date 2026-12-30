@@ -39,6 +39,13 @@ public class AdminTabController {
     return service.reorder(pageId, request, CurrentUser.of(jwt).id());
   }
 
+  /** Switch the built-in layout of a tab off or on (Requirement 17.10). ADMIN only. */
+  @PutMapping("/tabs/{id}/built-in-layout")
+  @PreAuthorize("hasRole('ADMIN')")
+  public Mono<TabView> builtInLayout(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody BuiltInLayoutRequest request) {
+    return service.setBuiltInLayout(id, request, CurrentUser.of(jwt).id());
+  }
+
   @PutMapping("/tabs/{id}")
   public Mono<TabView> update(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody UpdateTabRequest request) {
     return service.update(id, request, CurrentUser.of(jwt).id());

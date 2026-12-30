@@ -1,18 +1,17 @@
 import type { NavItem } from "./types";
 import biophotonSections, { BIOPHOTON_BASE } from "./biophoton/navigation";
 
-/** BioPhoton menu: home page at /biophoton, then one sub-menu per section with its sub-pages. */
+/**
+ * BioPhoton menu: home page at /biophoton, then its section pages. Navigation is two levels deep (Requirement 17.1);
+ * the sub-pages of a section are Tabs of its page.
+ */
 const biophotonNav: NavItem = {
   label: "BioPhoton",
   path: BIOPHOTON_BASE,
   activePrefix: BIOPHOTON_BASE,
   subItems: biophotonSections
     .filter((section) => section.items.length > 0)
-    .map((section) => ({
-      label: section.label,
-      path: section.path,
-      subItems: section.items.map((item) => ({ label: item.label, path: item.path })),
-    })),
+    .map((section) => ({ label: section.label, path: section.path })),
 };
 
 export const navigationData: NavItem[] = [

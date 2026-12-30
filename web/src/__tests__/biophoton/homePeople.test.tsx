@@ -30,7 +30,7 @@ const renderHome = () =>
   );
 
 describe('home page People section', () => {
-  it('is off by default (open decision Q10)', () => {
+  it('is off by default (owner decision Q10: keep the default)', () => {
     flag.on = false;
     renderHome();
     expect(screen.queryByText(directoryText.homeHeading)).toBeNull();

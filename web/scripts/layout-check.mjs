@@ -3,8 +3,8 @@
 //
 // Usage:
 //   npm run build
-//   npm run layout:check                    (= node scripts/layout-check.mjs --serve --assert)
-//   node scripts/layout-check.mjs [--serve] [--base http://localhost:4173] [--out layout-report.json] [--viewports 1920x1080,375x667] [--assert]
+//   npm run layout:check                    (= node scripts/layout-check.mjs --serve --assert --leftnav collapsed)
+//   node scripts/layout-check.mjs [--serve] [--base http://localhost:4173] [--out layout-report.json] [--viewports 1920x1080,375x667] [--assert] [--leftnav collapsed]
 // --serve starts `vite preview` on the port of --base, waits for it, and stops it when the check ends.
 // Without --serve, start `npx vite preview --port 4173` yourself.
 //
@@ -25,6 +25,10 @@ for (let i = 0; i < argv.length; i++) {
   args[key] = FLAGS.has(key) ? true : argv[++i];
 }
 const ASSERT = args.assert === true;
+// --leftnav collapsed (layout spec, Requirement 16.7): a third pass loads each page that has a left navigation, on the
+// screens that show the panel, with the panel hidden (the stored choice set before each load).
+const LEFTNAV_COLLAPSED = args.leftnav === "collapsed";
+const LEFT_NAV_STORAGE_KEY = "ssasr.leftnav.collapsed";
 const BASE = args.base ?? "http://localhost:4173";
 const OUT = args.out ?? "layout-report.json";
 const VIEWPORTS = (args.viewports ?? "1920x1080,2560x1440,3440x1440,1366x768,1024x768,768x1024,375x667")
@@ -41,7 +45,10 @@ function biophotonRoutes() {
   const file = path.resolve("src/data/biophoton/navigation.ts");
   const source = fs.readFileSync(file, "utf8");
   const items = [...source.matchAll(/id: "[^"]+", label: "[^"]+", path: "([^"]+)", component:/g)].map((m) => m[1]);
-  return ["/biophoton", ...items];
+  // Each former sub-page is a Tab of its section page (Requirement 17.13): /biophoton/about/history is measured as
+  // /biophoton/about?tab=history, with the budget the sub-page had.
+  const tabs = items.map((p) => `${p.slice(0, p.lastIndexOf("/"))}?tab=${p.slice(p.lastIndexOf("/") + 1)}`);
+  return ["/biophoton", ...tabs];
 }
 
 const routes = [...MAIN_ROUTES, ...biophotonRoutes()];
@@ -141,6 +148,10 @@ async function measureRoute(page, route) {
         return { top: Math.round(r.top + window.scrollY), height: Math.round(r.height) };
       })(),
       backButtons: document.querySelectorAll('[data-testid="back-button"]').length,
+      // Requirement 16: the buttons that hide and show the panel, and the small-screen "Section navigation" button.
+      hideNavButton: Boolean(document.querySelector('button[aria-label="Hide section navigation"]')),
+      showNavButton: Boolean(document.querySelector('button[aria-label="Show section navigation"]')),
+      sectionNavButton: Boolean(document.querySelector("[data-section-nav-button] button")),
       backdrop: stage && stage.parentElement ? getComputedStyle(stage.parentElement).backgroundColor : getComputedStyle(document.body).backgroundColor,
     };
   });
@@ -162,6 +173,15 @@ for (const viewport of VIEWPORTS) {
     results.push({ route, viewport: `${viewport.width}x${viewport.height}`, ...direct.get(route), withBack });
   }
   await withBackContext.close();
+  // Pass 3 (--leftnav collapsed): the pages that showed the panel, loaded with it hidden.
+  const withPanel = results.filter((r) => r.viewport === `${viewport.width}x${viewport.height}` && r.leftNav);
+  if (LEFTNAV_COLLAPSED && withPanel.length > 0) {
+    const collapsedContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    await collapsedContext.addInitScript((key) => window.localStorage.setItem(key, "true"), LEFT_NAV_STORAGE_KEY);
+    const collapsedPage = await collapsedContext.newPage();
+    for (const r of withPanel) r.collapsedNav = await measureRoute(collapsedPage, r.route);
+    await collapsedContext.close();
+  }
 }
 await browser.close();
 
@@ -191,6 +211,8 @@ if (ASSERT) {
   const inventory = JSON.parse(fs.readFileSync(path.resolve("scripts/layout-inventory.json"), "utf8"));
   const failures = [];
   const fail = (r, msg) => failures.push(`${r.viewport} ${r.route}: ${msg}`);
+  /** Pages that get taller with the left navigation hidden (informational, --leftnav collapsed). */
+  const tallerHidden = [];
 
   for (const route of routes) {
     if (!inventory[route]?.class) failures.push(`${route}: missing from scripts/layout-inventory.json`);
@@ -220,6 +242,23 @@ if (ASSERT) {
     if (desktop && sectionPage && !r.leftNav) fail(r, "Section page has no left navigation");
     if (desktop && sectionPage && r.leftNav && r.leftNav.width !== 240) fail(r, `left navigation is ${r.leftNav.width}px wide (expected 240)`);
     if ((!desktop || !sectionPage) && r.leftNav) fail(r, "left navigation shown where it should not be");
+    // Layout spec, Requirement 16: the panel has its hide button; small screens get the "Section navigation" button.
+    if (desktop && r.leftNav && !r.hideNavButton) fail(r, 'left navigation has no "Hide section navigation" button');
+    if (!desktop && sectionPage && !r.sectionNavButton) fail(r, 'no "Section navigation" button on a small screen');
+    if ((desktop || !sectionPage) && r.sectionNavButton) fail(r, '"Section navigation" button shown where it should not be');
+    // Requirement 16.7: hidden, the panel leaves no horizontal overflow and the page keeps its height budget. A page
+    // may get taller, because pictures that fill a column grow with the freed width; that is listed, not failed.
+    if (r.collapsedNav) {
+      const c = r.collapsedNav;
+      if (c.leftNav) fail(r, "left navigation still shown with the stored choice hidden");
+      if (!c.showNavButton) fail(r, 'no "Show section navigation" button while the panel is hidden');
+      if (c.hOverflow) fail(r, `horizontal overflow with the panel hidden (${c.docWidth} > ${c.clientWidth})`);
+      if (w === BUDGET.stageWidth && h === BUDGET.stageHeight) {
+        if (entry.class === "C" && c.docHeight > BUDGET.stageHeight) fail(r, `Compact page is ${c.docHeight}px with the panel hidden (max ${BUDGET.stageHeight})`);
+        if (entry.class === "E" && c.docHeight > BUDGET.extended && !entry.exception) fail(r, `Extended page is ${c.docHeight}px with the panel hidden (max ${BUDGET.extended})`);
+      }
+      if (c.docHeight > r.docHeight) tallerHidden.push(`${r.viewport} ${r.route}: ${r.docHeight}px -> ${c.docHeight}px`);
+    }
     // F-004: logo and menu on one row wherever the desktop menu is shown (headerOneRow is null when the drawer is used).
     if (r.headerOneRow === false) fail(r, "header menu does not fit on one row beside the logo");
 
@@ -244,6 +283,11 @@ if (ASSERT) {
     }
   }
 
+  if (LEFTNAV_COLLAPSED) {
+    const measured = results.filter((r) => r.collapsedNav).length;
+    console.log(`\nWith the left navigation hidden: ${measured} measurements; ${tallerHidden.length} get taller (informational):`);
+    for (const t of tallerHidden) console.log(`  ${t}`);
+  }
   if (failures.length) {
     console.error(`\nLayout assertions FAILED (${failures.length}):`);
     for (const f of failures) console.error(`  ${f}`);

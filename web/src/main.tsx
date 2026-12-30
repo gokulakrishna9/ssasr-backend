@@ -9,10 +9,17 @@ import "@fontsource/nunito/500.css";
 import "@fontsource/nunito/600.css";
 import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/400-italic.css";
+import { CacheProvider } from "@emotion/react";
 import App from "./App";
+import { createEmotionCache } from "./theme/emotionCache";
+
+// MUI's run-time styles carry the nonce of this page (Content-Security-Policy, spec ssasr-single-image-and-layout).
+const emotionCache = createEmotionCache();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <CacheProvider value={emotionCache}>
+      <App />
+    </CacheProvider>
   </StrictMode>,
 );

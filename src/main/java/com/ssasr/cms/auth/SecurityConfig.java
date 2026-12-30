@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authorization.AuthorizationContext;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
@@ -91,7 +92,9 @@ public class SecurityConfig {
         .requestCache(c -> c.requestCache(NoOpServerRequestCache.getInstance()))
         .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
         // Cache-Control is set by SecurityHeadersFilter and by the public endpoints, not by Spring Security.
-        .headers(h -> h.cache(ServerHttpSecurity.HeaderSpec.CacheSpec::disable))
+        .headers(h -> h.cache(ServerHttpSecurity.HeaderSpec.CacheSpec::disable)
+            // The site's own pages may frame each other (admin preview); no other site may (WebsiteHeadersFilter).
+            .frameOptions(f -> f.mode(XFrameOptionsServerHttpHeadersWriter.Mode.SAMEORIGIN)))
         .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
         .oauth2ResourceServer(o -> o
             .authenticationEntryPoint(unauthorized)

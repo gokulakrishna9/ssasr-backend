@@ -42,7 +42,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: env.VITE_BASE_PATH || "/",
     plugins: [react(), siteImages()],
-    // The CMS API of the backend (task 11.1). In production nginx forwards /api to the backend.
+    // Vite writes this placeholder into the nonce attribute of every script, style and link tag it emits, and into
+    // <meta property="csp-nonce">. The backend replaces it with a new nonce per response (IndexHtml.PLACEHOLDER).
+    html: { cspNonce: "__CSP_NONCE__" },
+    // Fonts stay files: inlined as data: URIs (Vite does this under 4 KB) the policy's font-src 'self' blocks them.
+    build: { assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf|eot)$/i.test(file) ? false : undefined) },
+    // The CMS API of the backend (task 11.1). In production the backend serves the website and the API on one origin.
     server: { proxy: { "/api": "http://localhost:8080" } },
     test: {
       // The pages show their built-in content in tests; a test that needs CMS output switches it on with vi.stubEnv.

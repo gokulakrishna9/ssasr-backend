@@ -55,6 +55,17 @@ class SeedTest extends ApiTest {
 
   // ---- the first run ----
 
+  /** Layout spec, Requirement 14.1: the seed marks the 30 pages that keep their built-in layout, and no other. */
+  @Test
+  void marksThePagesThatKeepTheirBuiltInLayout() {
+    runSeed();
+    var flagged = pageRepo.findAll().filter(com.ssasr.cms.page.Page::isBuiltInLayout).map(com.ssasr.cms.page.Page::getPath)
+        .collectList().block();
+    var expected = new java.util.HashSet<>(com.ssasr.cms.page.BuiltInLayout.PATHS);
+    expected.addAll(com.ssasr.cms.page.BuiltInLayout.INTERLEAVED);
+    assertThat(flagged).containsExactlyInAnyOrderElementsOf(expected);
+  }
+
   @Test
   void createsEveryPageOnAnEmptyDatabase() {
     SeedService.Result result = runSeed();

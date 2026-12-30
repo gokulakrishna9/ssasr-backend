@@ -115,7 +115,7 @@ export default function HomePage() {
             <Typography variant="h2" gutterBottom>
               Videos
             </Typography>
-            <VideoPlayer src={teaserVideo.src} title={teaserVideo.title} />
+            <VideoPlayer title={teaserVideo.title} />
             <Button component={RouterLink} to="/gallery">
               View all videos
             </Button>
