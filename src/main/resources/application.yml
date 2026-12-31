@@ -75,6 +75,10 @@ ssasr:
     access-ttl: 15m
     refresh-ttl: 7d
   image-dir: ${SSASR_IMAGE_DIR:./data/images}
+  # Videos and PDF files go to the same directory as images (layout spec, Requirement 12.10).
+  media:
+    video-max-mb: ${SSASR_VIDEO_MAX_MB:200}
+    document-max-mb: 20
   allowed-origins: ${SSASR_ALLOWED_ORIGINS:}
   claim-terms:
     - diagnostic

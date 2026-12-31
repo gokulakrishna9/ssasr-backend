@@ -59,7 +59,7 @@ A variable marked "required" has no default: the application does not start with
 | `SSASR_DB_USER` | Database account. It needs only table rights on its own database (no `DROP DATABASE`, no `GRANT`). | required (`dev`: `ssasr`) |
 | `SSASR_DB_PASSWORD` | Password of that account. | required |
 | `SSASR_JWT_SECRET` | Secret that signs access tokens. At least 32 bytes. `prod` refuses to start with a shorter one or the development default. | `dev`: a development value |
-| `SSASR_IMAGE_DIR` | Directory for uploaded images. | `./data/images` (Docker: `/data/images`) |
+| `SSASR_IMAGE_DIR` | Directory for uploaded files: images, videos and PDF documents. | `./data/images` (Docker: `/data/images`) |
 | `SSASR_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API from another origin. Only for development (the Vite servers). Must be empty in `prod`: the backend serves the website and the API on one origin, and `prod` refuses to start otherwise. | empty (`dev`: the two Vite ports) |
 | `SSASR_BOOTSTRAP_ADMIN_EMAIL`, `SSASR_BOOTSTRAP_ADMIN_PASSWORD` | Create the first ADMIN when the user table is empty. See the next section. | empty |
 | `SSASR_SEED` | `true` loads the website's current text (80 pages, 266 sections, 19 images) at start-up. Only what is missing is created; an existing page or image is never changed, so it is safe to leave on. See "Seed". | `false` |
@@ -88,14 +88,14 @@ The access token goes in `Authorization: Bearer ...` and lasts 15 minutes. The r
 ## Behaviour that is already in place
 
 - Every request gets a correlation ID. A valid `X-Request-Id` (8 to 64 letters, digits or hyphens) is kept, otherwise a UUID is generated. It is returned in the `X-Request-Id` header, shown in every error body as `correlationId`, and written into each log line of the request.
-- Errors are `application/problem+json` (RFC 9457). A 500 never contains a stack trace, class name or SQL. Validation errors (400) list the failing fields. A request body over 256 KB is answered with 413.
+- Errors are `application/problem+json` (RFC 9457). A 500 never contains a stack trace, class name or SQL. Validation errors (400) list the failing fields. A JSON request body over 320 KB is answered with 413 (`spring.http.codecs.max-in-memory-size`: room for a 256 KB component configuration). Video and PDF uploads are raw bodies with their own limits.
 - Every response has `X-Content-Type-Options: nosniff`. Paths under `/api/v1/auth` and `/api/v1/admin` are `Cache-Control: no-store`. In `prod`, `Strict-Transport-Security` is sent.
 - `GET /actuator/health` (with the database state), `/actuator/health/liveness` and `/readiness` are open. `/actuator/metrics` and `/actuator/info` need an ADMIN token.
 - Shutdown is graceful: in-flight requests get up to 30 seconds.
 
 ## Backups
 
-The database and the image directory belong together: a page can refer to an image file, and an image file without its database row is lost. Back both up at the same time. With Docker, back up the `mysql-data` and `images` volumes.
+The database and the media directory belong together: a page can refer to a file, and a file without its database row is lost. The directory holds every uploaded file: images, videos and PDF documents. Back both up at the same time. With Docker, back up the `mysql-data` and `images` volumes; videos make the `images` volume large (up to 200 MB per video).
 
 ## Deploy and first start
 
@@ -123,7 +123,7 @@ On a server, put TLS in front of the container (a host nginx, Caddy or a load ba
 
 The proxy must pass the public host and scheme. The `prod` profile trusts `X-Forwarded-Proto` and `X-Forwarded-Host` (`server.forward-headers-strategy: framework`); the backend compares them with the browser's `Origin` and refuses data-changing API requests from other sites with 403 (`CROSS_SITE_REQUEST`). Without these headers every sign-in through the proxy is refused.
 
-- nginx: `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-Host $host; client_max_body_size 6m;`
+- nginx: `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-Host $host; client_max_body_size 210m; proxy_request_buffering off;` The body size must be above `SSASR_VIDEO_MAX_MB` (200 MB by default), or video uploads stop at the proxy; with request buffering off, nginx passes the upload on as it arrives instead of storing it first.
 - Caddy: `reverse_proxy 127.0.0.1:8080` sends `X-Forwarded-Proto` and `X-Forwarded-Host` by default.
 
 If the database is down, the website still loads: the backend serves the website files without the database, and every page shows its built-in content.

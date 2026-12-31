@@ -1,5 +1,6 @@
 package com.ssasr.cms.component;
 
+import com.ssasr.cms.media.MediaKind;
 import com.ssasr.cms.richtext.LinkTargets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -149,7 +150,17 @@ public final class ComponentValidator {
       case ConfigSchema.MediaRef m -> media(m, node, path, walk);
       case ConfigSchema.ObjectSpec o -> object(o, node, path, walk);
       case ConfigSchema.ListSpec l -> list(l, node, path, walk);
-      case ConfigSchema.Cells c -> cells(c, node, path);
+      case ConfigSchema.Cells c -> cells(c, node, path, walk);
+      case ConfigSchema.Variant v -> {
+        if (!node.isObject()) {
+          throw new Problem(path, "must be an object");
+        }
+        ConfigSchema.ObjectSpec chosen = v.caseOf(node);
+        if (chosen == null) {
+          throw new Problem(join(path, v.field()), "must be one of " + String.join(", ", v.cases().keySet()));
+        }
+        yield object(chosen, node, path, walk);
+      }
     };
   }
 
@@ -241,7 +252,7 @@ public final class ComponentValidator {
     return out;
   }
 
-  private static JsonNode cells(ConfigSchema.Cells spec, JsonNode node, String path) {
+  private static JsonNode cells(ConfigSchema.Cells spec, JsonNode node, String path, Walk walk) {
     if (!node.isArray()) {
       throw new Problem(path, "must be a list");
     }
@@ -258,6 +269,9 @@ public final class ComponentValidator {
         String v = cell.stringValue();
         if (v.codePointCount(0, v.length()) > spec.maxText()) {
           throw new Problem(at, "must be at most " + spec.maxText() + " characters");
+        }
+        if (spec.shown() && !v.isBlank()) {
+          walk.texts.add(v);
         }
         out.add(v);
       } else {
@@ -297,6 +311,12 @@ public final class ComponentValidator {
           }
         }
       }
+      case ConfigSchema.Variant v -> {
+        ConfigSchema.ObjectSpec chosen = v.caseOf(node);
+        if (chosen != null) {
+          collect(chosen, node, ids, depth + 1);
+        }
+      }
       default -> {}
     }
   }
@@ -319,6 +339,21 @@ public final class ComponentValidator {
       case ConfigSchema.ListSpec l -> {
         if (node.isArray()) {
           node.forEach(item -> texts(l.item(), item, out, depth + 1));
+        }
+      }
+      case ConfigSchema.Cells c -> {
+        if (c.shown() && node.isArray()) {
+          node.forEach(cell -> {
+            if (cell.isString() && !cell.stringValue().isBlank()) {
+              out.add(cell.stringValue());
+            }
+          });
+        }
+      }
+      case ConfigSchema.Variant v -> {
+        ConfigSchema.ObjectSpec chosen = v.caseOf(node);
+        if (chosen != null) {
+          texts(chosen, node, out, depth + 1);
         }
       }
       default -> {}

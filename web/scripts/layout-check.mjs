@@ -4,7 +4,8 @@
 // Usage:
 //   npm run build
 //   npm run layout:check                    (= node scripts/layout-check.mjs --serve --assert --leftnav collapsed)
-//   node scripts/layout-check.mjs [--serve] [--base http://localhost:4173] [--out layout-report.json] [--viewports 1920x1080,375x667] [--assert] [--leftnav collapsed]
+//   node scripts/layout-check.mjs [--serve] [--base http://localhost:4173] [--out layout-report.json] [--viewports 1920x1080,375x667] [--assert] [--leftnav collapsed] [--chrome test]
+//   npm run layout:check:chrome             (= ... --serve --assert --chrome test: the largest header and footer an Editor can publish)
 // --serve starts `vite preview` on the port of --base, waits for it, and stops it when the check ends.
 // Without --serve, start `npx vite preview --port 4173` yourself.
 //
@@ -31,6 +32,35 @@ const LEFTNAV_COLLAPSED = args.leftnav === "collapsed";
 const LEFT_NAV_STORAGE_KEY = "ssasr.leftnav.collapsed";
 const BASE = args.base ?? "http://localhost:4173";
 const OUT = args.out ?? "layout-report.json";
+// --chrome test (layout spec, Requirement 15.12): every page gets the largest header and footer an Editor can publish
+// (a LARGE Logo, a 120-character Title, 4 header and 6 footer Extra_Items), served by a stub of the site-chrome API.
+const CHROME_TEST = args.chrome === "test";
+const TEST_IMAGE = fs.readFileSync(path.resolve("assets/images/logo.png"));
+function testChrome() {
+  const image = (id) => ({ id, kind: "IMAGE", src: `/api/v1/media/${id}`, alt: `Test image ${id}`, width: 300, height: 100 });
+  const title = "Sri Sathya Sai Institute of Applied Spiritual Research, a test title that is exactly one hundred and twenty chars".slice(0, 120).padEnd(120, ".");
+  const styles = ["TITLE", "SUBTITLE", "SMALL"];
+  const heights = ["SMALL", "MEDIUM", "LARGE"];
+  const items = (prefix, n) =>
+    Array.from({ length: n }, (_, i) =>
+      i % 3 === 1
+        ? { kind: "IMAGE", id: `${prefix}${i}`, image: image(9100 + i), height: heights[i % 3], link: "/contact" }
+        : { kind: "TEXT", id: `${prefix}${i}`, text: `${prefix === "h" ? "Header" : "Footer"} item ${i + 1}: ${"long label text ".repeat(7)}`.slice(0, 120), style: styles[i % 3], ...(i % 2 ? { link: "https://example.org/" } : {}) },
+    );
+  return {
+    header: { logo: { image: image(9001), height: "LARGE" }, title: { text: title }, extras: items("h", 4) },
+    footer: { logo: { image: image(9002), height: "LARGE" }, title: { text: title }, extras: items("f", 6) },
+  };
+}
+async function newContext(options) {
+  const context = await browser.newContext(options);
+  if (CHROME_TEST) {
+    const body = JSON.stringify(testChrome());
+    await context.route("**/api/v1/site-chrome", (route) => route.fulfill({ status: 200, contentType: "application/json", body }));
+    await context.route(/\/api\/v1\/media\/9\d{3}$/, (route) => route.fulfill({ status: 200, contentType: "image/png", body: TEST_IMAGE }));
+  }
+  return context;
+}
 const VIEWPORTS = (args.viewports ?? "1920x1080,2560x1440,3440x1440,1366x768,1024x768,768x1024,375x667")
   .split(",")
   .map((v) => v.split("x").map(Number))
@@ -140,6 +170,18 @@ async function measureRoute(page, route) {
         return links.every((a) => a.getClientRects().length === 1 && Math.abs(mid(a.getBoundingClientRect()) - logoMid) < 4);
       })(),
       footer: visible("footer"),
+      // --chrome test: the published Title and the footer row are drawn
+      chrome: {
+        headerTitle: Boolean(document.querySelector("[data-header-title]")),
+        footerRow: Boolean(document.querySelector("[data-footer-chrome]")),
+        // every part of the footer row on one line: the middles of its children within 4 px of each other
+        footerOneLine: (() => {
+          const row = document.querySelector("[data-footer-chrome]");
+          if (!row) return null;
+          const mids = [...row.children].map((el) => { const b = el.getBoundingClientRect(); return (b.top + b.bottom) / 2; });
+          return Math.max(...mids) - Math.min(...mids) < 4;
+        })(),
+      },
       titleBar: (() => {
         // The title bar is the section that holds the breadcrumb navigation (PageTitle).
         const el = document.querySelector("main section:has(nav[aria-label=breadcrumb])");
@@ -158,14 +200,14 @@ async function measureRoute(page, route) {
 }
 for (const viewport of VIEWPORTS) {
   // Pass 1: every route is the first entry of the visit (direct entry), so there is no Back button.
-  const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const context = await newContext({ viewport, reducedMotion: "reduce" });
   const page = await context.newPage();
   const direct = new Map();
   for (const route of routes) direct.set(route, await measureRoute(page, route));
   await context.close();
   // Pass 2: the same routes with a history index of 1, which React Router reads on load, so the
   // Back button is shown as it is after navigating from another page.
-  const withBackContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const withBackContext = await newContext({ viewport, reducedMotion: "reduce" });
   await withBackContext.addInitScript(() => history.replaceState({ idx: 1, key: "layout-check", usr: null }, ""));
   const withBackPage = await withBackContext.newPage();
   for (const route of routes) {
@@ -176,7 +218,7 @@ for (const viewport of VIEWPORTS) {
   // Pass 3 (--leftnav collapsed): the pages that showed the panel, loaded with it hidden.
   const withPanel = results.filter((r) => r.viewport === `${viewport.width}x${viewport.height}` && r.leftNav);
   if (LEFTNAV_COLLAPSED && withPanel.length > 0) {
-    const collapsedContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    const collapsedContext = await newContext({ viewport, reducedMotion: "reduce" });
     await collapsedContext.addInitScript((key) => window.localStorage.setItem(key, "true"), LEFT_NAV_STORAGE_KEY);
     const collapsedPage = await collapsedContext.newPage();
     for (const r of withPanel) r.collapsedNav = await measureRoute(collapsedPage, r.route);
@@ -207,7 +249,11 @@ console.log(`\nHorizontal overflow: ${overflow.length} measurement(s)`);
 for (const r of overflow.slice(0, 20)) console.log(`  ${r.viewport} ${r.route} (${r.docWidth} > ${r.clientWidth})`);
 
 if (ASSERT) {
-  const BUDGET = { stageWidth: 1920, stageHeight: 1080, header: 140, title: 100, footer: 120, extended: 2160 };
+  // With a published footer (--chrome test) the footer may be 200 px instead of 120, and a page may grow by what the
+  // footer grew over its 108 px of today (at most 92 px), on top of its own budget (owner, D-1).
+  const BUDGET = { stageWidth: 1920, stageHeight: 1080, header: 140, title: 100, footer: CHROME_TEST ? 200 : 120, extended: 2160 };
+  const FOOTER_TODAY = 108;
+  const footerGrowth = (m) => (CHROME_TEST && m.footer ? Math.max(0, Math.min(m.footer.height, BUDGET.footer) - FOOTER_TODAY) : 0);
   const inventory = JSON.parse(fs.readFileSync(path.resolve("scripts/layout-inventory.json"), "utf8"));
   const failures = [];
   const fail = (r, msg) => failures.push(`${r.viewport} ${r.route}: ${msg}`);
@@ -254,18 +300,22 @@ if (ASSERT) {
       if (!c.showNavButton) fail(r, 'no "Show section navigation" button while the panel is hidden');
       if (c.hOverflow) fail(r, `horizontal overflow with the panel hidden (${c.docWidth} > ${c.clientWidth})`);
       if (w === BUDGET.stageWidth && h === BUDGET.stageHeight) {
-        if (entry.class === "C" && c.docHeight > BUDGET.stageHeight) fail(r, `Compact page is ${c.docHeight}px with the panel hidden (max ${BUDGET.stageHeight})`);
-        if (entry.class === "E" && c.docHeight > BUDGET.extended && !entry.exception) fail(r, `Extended page is ${c.docHeight}px with the panel hidden (max ${BUDGET.extended})`);
+        if (entry.class === "C" && c.docHeight > BUDGET.stageHeight + footerGrowth(c)) fail(r, `Compact page is ${c.docHeight}px with the panel hidden (max ${BUDGET.stageHeight + footerGrowth(c)})`);
+        if (entry.class === "E" && c.docHeight > BUDGET.extended + footerGrowth(c) && !entry.exception) fail(r, `Extended page is ${c.docHeight}px with the panel hidden (max ${BUDGET.extended + footerGrowth(c)})`);
       }
       if (c.docHeight > r.docHeight) tallerHidden.push(`${r.viewport} ${r.route}: ${r.docHeight}px -> ${c.docHeight}px`);
     }
+    // Requirement 15.12: with --chrome test, the test header and footer must be on the page.
+    if (CHROME_TEST && (!r.chrome.headerTitle || !r.chrome.footerRow)) fail(r, "the test header or footer is not shown");
+    // owner, D-1: on desktop (wider than the 1024 px header breakpoint) the footer row is one line
+    if (CHROME_TEST && w > 1024 && r.chrome.footerOneLine === false) fail(r, "the footer row is more than one line");
     // F-004: logo and menu on one row wherever the desktop menu is shown (headerOneRow is null when the drawer is used).
     if (r.headerOneRow === false) fail(r, "header menu does not fit on one row beside the logo");
 
     if (w === BUDGET.stageWidth && h === BUDGET.stageHeight) {
       // Requirement 10.2: document height by class. An "exception" entry exempts an Extended route.
-      if (entry.class === "C" && r.docHeight > BUDGET.stageHeight) fail(r, `Compact page is ${r.docHeight}px (max ${BUDGET.stageHeight})`);
-      if (entry.class === "E" && r.docHeight > BUDGET.extended && !entry.exception) fail(r, `Extended page is ${r.docHeight}px (max ${BUDGET.extended})`);
+      if (entry.class === "C" && r.docHeight > BUDGET.stageHeight + footerGrowth(r)) fail(r, `Compact page is ${r.docHeight}px (max ${BUDGET.stageHeight + footerGrowth(r)})`);
+      if (entry.class === "E" && r.docHeight > BUDGET.extended + footerGrowth(r) && !entry.exception) fail(r, `Extended page is ${r.docHeight}px (max ${BUDGET.extended + footerGrowth(r)})`);
       // Requirement 3.1 budgets.
       if (r.header && r.header.height > BUDGET.header) fail(r, `header ${r.header.height}px (max ${BUDGET.header})`);
       if (r.titleBar && r.titleBar.height > BUDGET.title) fail(r, `title bar ${r.titleBar.height}px (max ${BUDGET.title})`);

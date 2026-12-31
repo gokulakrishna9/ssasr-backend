@@ -32,8 +32,12 @@ class EndpointSecurityTest extends MySqlIntegrationTest {
       "/api/v1/auth/refresh", Set.of(HttpMethod.POST),
       "/api/v1/auth/logout", Set.of(HttpMethod.POST),
       "/api/v1/media/{id}", Set.of(HttpMethod.GET),
+      // a cleared file by its key, for the built-in pages (layout spec, Requirement 12.8)
+      "/api/v1/media/key/{key}", Set.of(HttpMethod.GET),
       "/api/v1/pages", Set.of(HttpMethod.GET),
-      "/api/v1/navigation", Set.of(HttpMethod.GET));
+      "/api/v1/navigation", Set.of(HttpMethod.GET),
+      // the published header and footer (layout spec, Requirement 15.8)
+      "/api/v1/site-chrome", Set.of(HttpMethod.GET));
 
   /** Signed-in, but not under /admin: password change. */
   private static final Set<String> SIGNED_IN = Set.of("/api/v1/auth/change-password");

@@ -13,12 +13,22 @@ import { mergeSx } from "../layout/sx";
 import { LAYOUT } from "../layout/tokens";
 import type { WithSx } from "../layout/types";
 import { useReducedMotion } from "../utils/useReducedMotion";
+import ComponentImage from "../cms/components/ComponentImage";
+import type { ChromePart } from "../cms/api/siteChrome";
+import { ChromeItemView, LOGO_HEIGHTS } from "./SiteChromeParts";
 
 export interface SiteHeaderProps extends WithSx {
   navItems: NavItem[];
   currentPath: string;
   /** Optional site title; used as the logo's alt text. */
   title?: string;
+  /**
+   * The published header (layout spec, Requirement 15): its Logo replaces the built-in logo, its Title shows beside
+   * it, and its Extra_Items sit before the menu. Without it, or for a part it leaves out, the header is as before.
+   */
+  chrome?: ChromePart | null;
+  /** The admin preview sets the screen size itself; on the website the header follows the window. */
+  collapsed?: boolean;
 }
 
 const LOGO_SRC = "/assets/images/logo.png";
@@ -39,8 +49,12 @@ function ariaCurrent(item: NavItem, currentPath: string): "page" | "true" | unde
   return isCurrentItem(item, currentPath) ? "true" : undefined;
 }
 
-export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHeaderProps) {
-  const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
+export default function SiteHeader({ navItems, currentPath, title, chrome, collapsed: forcedCollapsed, sx }: SiteHeaderProps) {
+  const windowCollapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
+  const collapsed = forcedCollapsed ?? windowCollapsed;
+  const chromeLogo = chrome?.logo;
+  const chromeTitle = chrome?.title;
+  const extras = chrome?.extras ?? [];
   const reduceMotion = useReducedMotion();
   const theme = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -110,28 +124,91 @@ export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHea
             px: 2,
           }}
         >
-          <RouterLink to="/" style={{ display: "inline-block", alignSelf: "center", flexShrink: 0 }}>
+          <Box
+            component={RouterLink}
+            to="/"
+            data-header-home=""
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              alignSelf: "center",
+              gap: 1.5,
+              textDecoration: "none",
+              color: tokens.navHover,
+              // With a Title the link may shrink, and the Title is cut with an ellipsis (Requirement 15.11).
+              flex: chromeTitle ? "0 1 auto" : "0 0 auto",
+              minWidth: 0,
+            }}
+          >
+            {chromeLogo ? (
+              <ComponentImage
+                image={chromeLogo.image}
+                fallbackAlt={title ?? "SSASR"}
+                sx={{
+                  display: "block",
+                  width: "auto",
+                  maxWidth: "100%",
+                  flexShrink: 0,
+                  // The chosen height from lg; 48px at most below it, and the small height on phones and tablets.
+                  height: collapsed
+                    ? LOGO_HEIGHTS.SMALL
+                    : { xs: Math.min(LOGO_HEIGHTS[chromeLogo.height], 48), lg: LOGO_HEIGHTS[chromeLogo.height] },
+                }}
+              />
+            ) : (
+              <Box
+                component="img"
+                src={LOGO_SRC}
+                alt={title ?? "SSASR"}
+                sx={{
+                  display: "block",
+                  maxWidth: "100%",
+                  width: "auto",
+                  height: "auto",
+                  flexShrink: 0,
+                  // Desktop: 48px below lg so the menu fits beside it at 1025px, 64px from lg, 80px from xl.
+                  maxHeight: collapsed ? { xs: 44, sm: 56 } : { xs: 48, lg: 64, xl: 80 },
+                }}
+              />
+            )}
+            {chromeTitle && (
+              <Box
+                component="span"
+                data-header-title=""
+                sx={{
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontWeight: 700,
+                  fontSize: collapsed ? "1rem" : { xs: "1.0625rem", lg: "1.25rem" },
+                  lineHeight: 1.2,
+                }}
+              >
+                {chromeTitle.text}
+              </Box>
+            )}
+          </Box>
+          {!collapsed && extras.length > 0 && (
             <Box
-              component="img"
-              src={LOGO_SRC}
-              alt={title ?? "SSASR"}
-              sx={{
-                display: "block",
-                maxWidth: "100%",
-                width: "auto",
-                height: "auto",
-                // Desktop: 48px below lg so the menu fits beside it at 1025px, 64px from lg, 80px from xl.
-                maxHeight: collapsed ? { xs: 44, sm: 56 } : { xs: 48, lg: 64, xl: 80 },
-              }}
-            />
-          </RouterLink>
+              data-header-extras=""
+              sx={{ display: "flex", alignItems: "center", gap: 2, ml: 3, minWidth: 0, flex: "0 1 auto", overflow: "hidden", color: tokens.navDefault }}
+            >
+              {extras.map((item) => (
+                <Box key={item.id} data-chrome-item={item.kind} sx={{ minWidth: 0, maxWidth: 240, flex: "0 1 auto" }}>
+                  <ChromeItemView item={item} oneLine />
+                </Box>
+              ))}
+            </Box>
+          )}
           {toggler}
 
         {!collapsed && (
           <Box
             component="nav"
             aria-label="main navigation"
-            sx={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "flex-end" }}
+            // The menu keeps its width; the Title and the Extra_Items give way first.
+            sx={{ flex: "1 0 auto", minWidth: 0, display: "flex", justifyContent: "flex-end" }}
           >
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "flex" }}>
               {/* Links only, without dropdowns (Requirement 17.3, Q20); child pages are in the LeftNav (ssasr-left-nav). */}
@@ -222,6 +299,16 @@ export default function SiteHeader({ navItems, currentPath, title, sx }: SiteHea
               })}
             </Box>
           </Box>
+          {/* On phones and tablets the Extra_Items move here, after the menu (Requirement 15.11). */}
+          {extras.length > 0 && (
+            <Box component="ul" data-drawer-extras="" aria-label="More from SSASR" sx={{ listStyle: "none", m: 0, p: "8px 14px 14px", display: "flex", flexDirection: "column", gap: 1.5, color: tokens.navDefault }}>
+              {extras.map((item) => (
+                <Box component="li" key={item.id} data-chrome-item={item.kind} sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                  <ChromeItemView item={item} onNavigate={closeDrawer} />
+                </Box>
+              ))}
+            </Box>
+          )}
         </Drawer>
       )}
     </Box>

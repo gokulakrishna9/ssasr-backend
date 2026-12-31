@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+﻿import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRefresh } from '../api/http';
@@ -53,7 +53,7 @@ describe('component sections in the page editor', () => {
     renderAdmin('/admin/pages/5');
     await userEvent.click(await screen.findByRole('button', { name: /^Add section/ }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Text', 'Carousel of images']);
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Text', 'Carousel of images', 'Video', 'Table from Excel or CSV', 'PDF document', 'Import Word document']);
   });
 
   it('creates a carousel section from its form, with the configuration and no body', async () => {

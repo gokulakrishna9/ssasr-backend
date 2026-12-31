@@ -11,7 +11,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import ContentCard from '../components/ContentCard';
 import PageTitle from '../components/PageTitle';
 import ImageGallery from '../components/ImageGallery';
-import VideoPlayer from '../components/VideoPlayer';
+import KeyedVideo from '../components/KeyedVideo';
 import { galleryItems } from '../data/gallery';
 import { videos } from '../data/videos';
 import type { GalleryItem } from '../data/types';
@@ -42,7 +42,7 @@ export default function GalleryPage() {
         <Grid container spacing={{ xs: 2, md: 3 }}>
           {videos.map((video) => (
             <Grid item key={video.mediaKey} xs={12} md={6} xl={4}>
-              <VideoPlayer title={video.title} sx={{ my: 0 }} />
+              <KeyedVideo mediaKey={video.mediaKey} title={video.title} sx={{ my: 0 }} />
             </Grid>
           ))}
         </Grid>

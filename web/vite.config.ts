@@ -55,6 +55,9 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: ["./src/setupTests.ts"],
+      // Tests run in Node, which would pick mammoth's Node build (it wants a file path or Buffer). The website build
+      // uses the browser build through the package's "browser" field; the tests use the same one.
+      alias: [{ find: /^mammoth$/, replacement: "mammoth/mammoth.browser.js" }],
     },
   };
 });

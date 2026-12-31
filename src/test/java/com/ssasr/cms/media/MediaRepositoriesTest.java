@@ -66,13 +66,13 @@ class MediaRepositoriesTest extends MySqlIntegrationTest {
     save("mid.png", false, "mid", "mid.png", 2);
     save("new.png", false, "new", "new.png", 3);
 
-    var all = search.search(null, null, PageParams.of(0, 10)).block();
+    var all = search.search(null, null, null, PageParams.of(0, 10)).block();
     assertThat(all.items()).extracting(Media::getFileName).containsExactly("new.png", "mid.png", "old.png");
     assertThat(all.totalElements()).isEqualTo(3);
 
-    var uncleared = search.search(false, null, PageParams.of(0, 10)).block();
+    var uncleared = search.search(false, null, null, PageParams.of(0, 10)).block();
     assertThat(uncleared.items()).extracting(Media::getFileName).containsExactly("new.png", "mid.png");
-    var cleared = search.search(true, null, PageParams.of(0, 10)).block();
+    var cleared = search.search(true, null, null, PageParams.of(0, 10)).block();
     assertThat(cleared.items()).extracting(Media::getFileName).containsExactly("old.png");
   }
 
@@ -87,12 +87,12 @@ class MediaRepositoriesTest extends MySqlIntegrationTest {
     save("4.png", false, "100X cotton", "scan-4.jpg", 4);
 
     PageParams p = PageParams.of(0, 10);
-    assertThat(search.search(null, "laboratory", p).block().items()).extracting(Media::getFileName).containsExactly("1.png");
-    assertThat(search.search(null, "polyhouse", p).block().items()).extracting(Media::getFileName).containsExactly("2.png");
-    assertThat(search.search(null, "IMG_0001", p).block().items()).extracting(Media::getFileName).containsExactly("1.png");
-    assertThat(search.search(null, "100%", p).block().items()).as("percent is a plain character").extracting(Media::getFileName).containsExactly("3.png");
-    assertThat(search.search(null, "scan_3", p).block().items()).as("underscore is a plain character").extracting(Media::getFileName).containsExactly("3.png");
-    assertThat(search.search(false, "cotton", p).block().totalElements()).isEqualTo(2);
+    assertThat(search.search(null, null, "laboratory", p).block().items()).extracting(Media::getFileName).containsExactly("1.png");
+    assertThat(search.search(null, null, "polyhouse", p).block().items()).extracting(Media::getFileName).containsExactly("2.png");
+    assertThat(search.search(null, null, "IMG_0001", p).block().items()).extracting(Media::getFileName).containsExactly("1.png");
+    assertThat(search.search(null, null, "100%", p).block().items()).as("percent is a plain character").extracting(Media::getFileName).containsExactly("3.png");
+    assertThat(search.search(null, null, "scan_3", p).block().items()).as("underscore is a plain character").extracting(Media::getFileName).containsExactly("3.png");
+    assertThat(search.search(false, null, "cotton", p).block().totalElements()).isEqualTo(2);
   }
 
   @Test
@@ -100,7 +100,7 @@ class MediaRepositoriesTest extends MySqlIntegrationTest {
     for (int i = 1; i <= 12; i++) {
       save("p%02d.png".formatted(i), false, "x", "p%02d.png".formatted(i), i);
     }
-    var second = search.search(null, null, PageParams.of(1, 5)).block();
+    var second = search.search(null, null, null, PageParams.of(1, 5)).block();
     assertThat(second.items()).extracting(Media::getFileName).containsExactly("p07.png", "p06.png", "p05.png", "p04.png", "p03.png");
     assertThat(second.totalElements()).isEqualTo(12);
   }

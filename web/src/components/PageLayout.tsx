@@ -16,6 +16,7 @@ import LeftNavFrame, { SectionNavDrawer } from './LeftNavFrame';
 import PageTransition from './PageTransition';
 import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
+import useSiteChrome from '../cms/useSiteChrome';
 
 export interface PageLayoutProps {
   navItems: NavItem[];
@@ -68,6 +69,8 @@ class PageErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState
 
 export default function PageLayout({ navItems, contact, relatedSites, title }: PageLayoutProps) {
   const { pathname } = useLocation();
+  // the published header and footer; null until it comes, and whenever the backend does not answer (Requirement 15.9)
+  const chrome = useSiteChrome();
   const [showBackToTop, setShowBackToTop] = useState(false);
   // The panel is for big screens (wider than the header breakpoint); smaller ones get a drawer. noSsr reads the
   // query on the first render, so phones never flash the panel.
@@ -110,7 +113,7 @@ export default function PageLayout({ navItems, contact, relatedSites, title }: P
   return (
     <Box sx={backdropSx}>
       <Box data-stage ref={stageRef} sx={stageSx}>
-        <SiteHeader navItems={navItems} currentPath={pathname} title={title} />
+        <SiteHeader navItems={navItems} currentPath={pathname} title={title} chrome={chrome?.header} />
         {/* Body row: the left navigation of the header item (big screens; a drawer on small ones) beside the page content. */}
         <Box data-layout-body sx={{ display: 'flex', alignItems: 'flex-start', flexGrow: 1, width: '100%' }}>
           {section && !collapsed && (
@@ -129,7 +132,7 @@ export default function PageLayout({ navItems, contact, relatedSites, title }: P
             </PageErrorBoundary>
           </Box>
         </Box>
-        <SiteFooter contact={contact} relatedSites={relatedSites} sx={{ mt: 'auto' }} />
+        <SiteFooter contact={contact} relatedSites={relatedSites} chrome={chrome?.footer} sx={{ mt: 'auto' }} />
         <Box
           sx={{
             position: 'sticky',

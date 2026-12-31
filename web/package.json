@@ -7,7 +7,8 @@
     "start": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest --run",
-    "layout:check": "node scripts/layout-check.mjs --serve --assert --leftnav collapsed"
+    "layout:check": "node scripts/layout-check.mjs --serve --assert --leftnav collapsed",
+    "layout:check:chrome": "node scripts/layout-check.mjs --serve --assert --chrome test --out layout-report-chrome.json"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -31,10 +32,14 @@
     "@tiptap/starter-kit": "^3.35.3",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
+    "mammoth": "1.13.1",
     "mui-tiptap": "^1.31.0",
+    "papaparse": "5.7.2",
+    "pdfjs-dist": "6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6"
+    "react-router-dom": "^6.30.6",
+    "read-excel-file": "9.3.35"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -43,11 +48,13 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
     "@types/node": "^22.20.7",
+    "@types/papaparse": "5.5.3",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
     "fast-check": "^3.23.2",
     "jsdom": "^25.0.1",
+    "jszip": "3.10.1",
     "typescript": "^5.9.3",
     "vite": "^5.4.21",
     "vitest": "^2.1.9"

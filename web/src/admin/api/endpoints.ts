@@ -1,8 +1,9 @@
 import type { SectionLayout, TabStyle } from '../../cms/layout/types';
 import type { RichNode } from '../../cms/api/pages';
-import { api } from './http';
+import { api, uploadWithProgress } from './http';
+import type { ChromeContent, SiteChromeDraft } from '../chrome/model';
 import type {
-  LoginResponse, Media, PageChange, PageDetail, PageKind, PageResult, PageState, PageView, Placement, Role, SectionChange,
+  MediaKind, LoginResponse, Media, PageChange, PageDetail, PageKind, PageResult, PageState, PageView, Placement, Role, SectionChange,
   SectionView, Site, TabView, User, UserChange,
 } from './types';
 
@@ -94,7 +95,7 @@ export const reorderSections = (tabId: number, placement: Placement, ids: number
 export const deleteSection = (id: number) => api<void>(`/admin/sections/${id}`, { method: 'DELETE' });
 
 // ---- media ----
-export const listMedia = (f: { cleared?: boolean | null; q?: string; page?: number; size?: number }) =>
+export const listMedia = (f: { cleared?: boolean | null; kind?: MediaKind | null; q?: string; page?: number; size?: number }) =>
   api<PageResult<Media>>(`/admin/media${query({ ...f })}`);
 export const getMedia = (id: number) => api<Media>(`/admin/media/${id}`);
 export const uploadMedia = (file: File) => {
@@ -102,8 +103,13 @@ export const uploadMedia = (file: File) => {
   form.append('file', file, file.name);
   return api<Media>('/admin/media', { method: 'POST', form });
 };
-export const updateMedia = (id: number, m: { version: number; altText: string; caption: string; credit: string; copyrightNote: string }) =>
+export const updateMedia = (id: number, m: { version: number; altText: string; caption: string; credit: string; copyrightNote: string; title?: string; description?: string; posterMediaId?: number | null }) =>
   api<Media>(`/admin/media/${id}`, json('PUT', m));
+/** A video (MP4, WebM) or PDF document, streamed with progress (layout spec, Requirements 12.1 and 13). */
+export const uploadMediaFile = (file: File, onProgress: (fraction: number) => void) =>
+  uploadWithProgress<Media>(`/admin/media/files?name=${encodeURIComponent(file.name)}`, file, onProgress);
+/** The key built-in pages find a file by (Requirement 12.8). ADMIN only; null removes it. */
+export const setMediaKey = (id: number, k: { version: number; key: string | null }) => api<Media>(`/admin/media/${id}/key`, json('PUT', k));
 export const setCopyright = (id: number, c: { version: number; cleared: boolean; note: string }) =>
   api<Media>(`/admin/media/${id}/copyright`, json('PUT', c));
 export const deleteMedia = (id: number) => api<void>(`/admin/media/${id}`, { method: 'DELETE' });
@@ -123,3 +129,10 @@ export async function allPages(): Promise<PageView[]> {
     if (out.length >= result.totalElements || result.items.length === 0) return out;
   }
 }
+
+// ---- header and footer (layout spec, Requirement 15) ----
+export const getSiteChromeDraft = () => api<SiteChromeDraft>('/admin/site-chrome');
+export const saveSiteChrome = (version: number, content: ChromeContent) =>
+  api<SiteChromeDraft>('/admin/site-chrome', json('PUT', { version, content }));
+export const publishSiteChrome = (version: number, acknowledgeClaims: boolean) =>
+  api<SiteChromeDraft>('/admin/site-chrome/publish', json('POST', { version, acknowledgeClaims }));

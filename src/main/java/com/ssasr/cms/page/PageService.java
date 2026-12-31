@@ -11,6 +11,7 @@ import com.ssasr.cms.common.paging.PageParams;
 import com.ssasr.cms.common.paging.PageResponse;
 import com.ssasr.cms.common.time.Times;
 import com.ssasr.cms.media.Media;
+import com.ssasr.cms.media.MediaKind;
 import com.ssasr.cms.media.MediaRepository;
 import com.ssasr.cms.richtext.ClaimScanner;
 import com.ssasr.cms.richtext.ClaimWarning;
@@ -18,6 +19,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -245,13 +247,22 @@ public class PageService {
   private Mono<Void> requireAltText(long pageId) {
     return usage.mediaIdsOfPage(pageId).collectList()
         .flatMap(ids -> ids.isEmpty()
-            ? Mono.just(List.<Long>of())
-            : media.findByIdIn(ids).filter(m -> m.getAltText() == null || m.getAltText().isBlank())
-                .map(Media::getId).sort().collectList())
+            ? Mono.just(List.<Media>of())
+            // an image needs alt text; a video or document needs a title (layout spec, Requirement 12.4)
+            : media.findByIdIn(ids).filter(PageService::undescribed).sort(Comparator.comparing(Media::getId)).collectList())
         .flatMap(missing -> missing.isEmpty()
             ? Mono.<Void>empty()
             : Mono.<Void>error(new InvalidRequestException(missing.stream()
-                .map(mediaId -> new FieldProblem("media." + mediaId, "Image " + mediaId + " has no alt text")).toList())));
+                .map(m -> new FieldProblem("media." + m.getId(), switch (m.getKind()) {
+                  case IMAGE -> "Image " + m.getId() + " has no alt text";
+                  case VIDEO -> "Video " + m.getId() + " has no title";
+                  case DOCUMENT -> "Document " + m.getId() + " has no title";
+                })).toList())));
+  }
+
+  private static boolean undescribed(Media m) {
+    String text = m.getKind() == MediaKind.IMAGE ? m.getAltText() : m.getTitle();
+    return text == null || text.isBlank();
   }
 
   private Mono<Void> requireNoPublishedChild(Page page, String what) {

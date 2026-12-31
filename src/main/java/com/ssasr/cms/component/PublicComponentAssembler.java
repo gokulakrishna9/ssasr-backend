@@ -1,5 +1,6 @@
 package com.ssasr.cms.component;
 
+import com.ssasr.cms.media.MediaKind;
 import com.ssasr.cms.media.Media;
 import com.ssasr.cms.media.MediaRepository;
 import com.ssasr.cms.richtext.PublicBodyAssembler;
@@ -19,7 +20,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Turns stored component configurations into what a Visitor may see (layout spec, Requirement 11.6). Each media
- * field becomes {@code {id, kind, src, alt, credit, width, height}} when its media is copyright-cleared. A missing or
+ * field becomes {@code {id, kind, src, alt, credit, title, width, height, poster}} when its media is copyright-cleared
+ * (a poster only for a video whose poster image is cleared too). A missing or
  * uncleared one is handled as its field says: {@code DROP_ITEM} leaves out the list item that holds it, {@code NULL}
  * keeps the field as null. All media of all components of a page are loaded in one query. The stored tree is never
  * modified.
@@ -50,9 +52,26 @@ public class PublicComponentAssembler {
     for (Stored c : components) {
       registry.find(c.type()).ifPresent(type -> ids.addAll(ComponentValidator.referencedMediaIds(type, c.config())));
     }
-    Mono<Map<Long, Media>> cleared = ids.isEmpty()
+    Mono<Map<Long, Media>> referenced = ids.isEmpty()
         ? Mono.just(Map.<Long, Media>of())
         : media.findByIdIn(ids).filter(Media::isCopyrightCleared).collect(Collectors.toMap(Media::getId, Function.identity()));
+    // the posters of cleared videos, in a second query; a poster is shown only when it is cleared too
+    Mono<Map<Long, Media>> cleared = referenced.flatMap(map -> {
+      Set<Long> posters = new HashSet<>();
+      map.values().forEach(m -> {
+        if (m.getPosterMediaId() != null && !map.containsKey(m.getPosterMediaId())) {
+          posters.add(m.getPosterMediaId());
+        }
+      });
+      if (posters.isEmpty()) {
+        return Mono.just(map);
+      }
+      return media.findByIdIn(posters).filter(Media::isCopyrightCleared).collectList().map(found -> {
+        Map<Long, Media> all = new java.util.HashMap<>(map);
+        found.forEach(p -> all.put(p.getId(), p));
+        return all;
+      });
+    });
     return cleared.map(map -> {
       List<JsonNode> out = new ArrayList<>(components.size());
       for (Stored c : components) {
@@ -106,6 +125,10 @@ public class PublicComponentAssembler {
         // Fewer items than the list needs (a carousel without slides): what holds the list cannot be shown either.
         yield out.size() < l.min() ? DROP : out;
       }
+      case ConfigSchema.Variant v -> {
+        ConfigSchema.ObjectSpec chosen = v.caseOf(node);
+        yield chosen == null ? node.deepCopy() : copy(chosen, node, cleared);
+      }
       default -> node.deepCopy();
     };
   }
@@ -117,15 +140,21 @@ public class PublicComponentAssembler {
     }
     ObjectNode out = MAPPER.createObjectNode();
     out.put("id", m.getId());
-    out.put("kind", MediaKind.ofContentType(m.getContentType()).name());
+    out.put("kind", m.getKind().name());
     out.put("src", PublicBodyAssembler.MEDIA_URL + m.getId());
     putIfSet(out, "alt", m.getAltText());
     putIfSet(out, "credit", m.getCredit());
+    putIfSet(out, "title", m.getTitle());
     if (m.getWidth() != null) {
       out.put("width", m.getWidth());
     }
     if (m.getHeight() != null) {
       out.put("height", m.getHeight());
+    }
+    // a video's poster: an image that may be shown (layout spec, Requirement 12.6)
+    Media poster = m.getPosterMediaId() == null ? null : cleared.get(m.getPosterMediaId());
+    if (poster != null && poster.getKind() == MediaKind.IMAGE) {
+      out.put("poster", PublicBodyAssembler.MEDIA_URL + poster.getId());
     }
     return out;
   }

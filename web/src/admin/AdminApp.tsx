@@ -6,6 +6,7 @@ import AuthProvider from './auth/AuthProvider';
 import LoginPage from './auth/LoginPage';
 import ProtectedRoute from './auth/ProtectedRoute';
 import AdminLayout, { useAdminDocument } from './layout/AdminLayout';
+import SiteChromeScreen from './chrome/SiteChromeScreen';
 import MediaScreen from './media/MediaScreen';
 import PageEditorScreen from './pages/PageEditorScreen';
 import PagesListScreen from './pages/PagesListScreen';
@@ -43,6 +44,7 @@ export default function AdminApp() {
               <Route index element={<PagesListScreen />} />
               <Route path="pages/:id" element={<PageEditorScreen />} />
               <Route path="media" element={<MediaScreen />} />
+              <Route path="site-chrome" element={<SiteChromeScreen />} />
               <Route element={<ProtectedRoute adminOnly />}>
                 <Route path="users" element={<UsersScreen />} />
               </Route>

@@ -2,7 +2,13 @@
 
 > Moved from `ssasr-unified/.kiro/steering` on 2026-12-29 with the website (`ssasr-backend/web`, copied from `ssasr-unified` `36aaa3b`). Paths are relative to `ssasr-backend`. The specs it names stay in `../ssasr/ssasr-unified/.kiro/specs/` as reference.
 
-**There are no open owner decisions** (all of Q1 to Q13 were answered on 2026-12-30). When a new question for the owner comes up, add it here as an open item and remind the owner of it at the start of each session until he answers.
+**There are no open owner decisions** (Q1 to Q13 were answered on 2026-12-30, D-1 on 2026-12-31). When a new question for the owner comes up, add it here as an open item and remind the owner of it at the start of each session until he answers.
+## Decided: D-1, the footer height with a published footer (layout spec, task 11)
+Raised and answered 2026-12-31. With a published row (Requirement 15.4), the footer could not stay within its 120 px budget: one short text made it 150 px, and the largest content allowed then (12 items) made it 484 px. The owner chose option A, "Go with A":
+- the footer takes at most 6 Extra_Items (it was 12; Requirement 15.3);
+- on desktop (wider than 1024 px) the footer row is one line, and long texts end with an ellipsis; at 1024 px and below it wraps;
+- with a published footer, the layout check allows a footer of 200 px, and each page's height budget grows by what the footer grew over today's 108 px (at most 92 px; Requirement 15.12).
+With the largest content now allowed, the footer is 189 px at 1920 x 1080 and `npm run layout:check:chrome` passes.
 
 Spec of Q1 to Q13: `../ssasr/ssasr-unified/.kiro/specs/ssasr-content-gaps/requirements.md`, section "Owner Decisions Needed".
 

@@ -1,5 +1,6 @@
 package com.ssasr.cms.component;
 
+import com.ssasr.cms.media.MediaKind;
 import static com.ssasr.cms.component.ConfigSchema.bool;
 import static com.ssasr.cms.component.ConfigSchema.integer;
 import static com.ssasr.cms.component.ConfigSchema.link;

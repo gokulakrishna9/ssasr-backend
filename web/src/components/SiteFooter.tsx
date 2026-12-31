@@ -9,12 +9,16 @@ import type { ContactInfo, RelatedSite } from '../data/types';
 import ContactDetails from './ContactDetails';
 import { mergeSx } from '../layout/sx';
 import type { WithSx } from '../layout/types';
+import type { ChromePart } from '../cms/api/siteChrome';
+import { FooterChromeRow } from './SiteChromeParts';
 
 export interface SiteFooterProps extends WithSx {
   contact: ContactInfo;
   relatedSites: RelatedSite[];
   contactHeading?: string;
   relatedSitesHeading?: string;
+  /** The published footer (layout spec, Requirement 15.4): one row above the columns. Without it, as before. */
+  chrome?: ChromePart | null;
 }
 
 export default function SiteFooter({
@@ -22,6 +26,7 @@ export default function SiteFooter({
   relatedSites,
   contactHeading,
   relatedSitesHeading,
+  chrome,
   sx,
 }: SiteFooterProps) {
   const headingSx = {
@@ -49,6 +54,7 @@ export default function SiteFooter({
       )}
     >
       <PageContainer>
+        <FooterChromeRow part={chrome} />
         <Grid container spacing={{ xs: 2, lg: 4 }} sx={{ alignItems: { lg: 'flex-end' } }}>
           <Grid item xs={12} lg={4}>
             {contactHeading && (

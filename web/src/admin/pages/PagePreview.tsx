@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
@@ -14,6 +14,12 @@ import { TabContent } from '../../cms/CmsTabSections';
 import { ComponentImageProvider } from '../../cms/components/ComponentImage';
 import type { ComponentImageProps } from '../../cms/components/ComponentImage';
 import { findComponent } from '../../cms/components/registry';
+import { ComponentVideoProvider } from '../../cms/components/video/VideoRenderer';
+import { ComponentPdfProvider, PDF_HEIGHTS } from '../../cms/components/pdf/types';
+import type { ComponentPdfProps } from '../../cms/components/pdf/types';
+import type { ComponentVideoProps } from '../../cms/components/video/VideoRenderer';
+import MissingFileNotice from '../../components/MissingFileNotice';
+import VideoPlayer from '../../components/VideoPlayer';
 import { LayoutPreviewProvider } from '../../cms/layout/LayoutPreviewContext';
 import TabBar from '../../cms/layout/TabBar';
 import type { Breakpoint, TabStyle } from '../../cms/layout/types';
@@ -52,7 +58,7 @@ const imageRenderer = (attrs: Record<string, unknown>, key: number) =>
   typeof attrs.mediaId === 'number' ? <PreviewImage key={key} mediaId={attrs.mediaId} /> : null;
 
 /** A component's image in the preview: fetched with the Editor's sign-in, marked when visitors will not see it. */
-function PreviewComponentImage({ image, sx, fallbackAlt = '' }: ComponentImageProps) {
+export function PreviewComponentImage({ image, sx, fallbackAlt = '' }: ComponentImageProps) {
   const media = useQuery({ queryKey: ['media', image.id], queryFn: () => getMedia(image.id) });
   const src = useAuthedImage(media.data?.adminUrl);
   if (!src) return <Box sx={[{ bgcolor: 'grey.200', aspectRatio: '4 / 3' }, ...(Array.isArray(sx) ? sx : [sx])]} />;
@@ -65,6 +71,50 @@ function PreviewComponentImage({ image, sx, fallbackAlt = '' }: ComponentImagePr
       title={uncleared ? 'Not cleared: visitors will not see this image.' : undefined}
       sx={[...(Array.isArray(sx) ? sx : [sx]), uncleared && { outline: '3px dashed', outlineColor: 'warning.main', outlineOffset: '-3px' }]}
     />
+  );
+}
+
+/** A video section in the preview: the player once the video is cleared, otherwise what visitors will see. */
+function PreviewComponentVideo({ video, title, autoplay, loop }: ComponentVideoProps) {
+  const media = useQuery({ queryKey: ['media', video?.id], queryFn: () => getMedia(video!.id), enabled: Boolean(video) });
+  const m = media.data;
+  if (!video) return <MissingFileNotice kind="video" title={title} />;
+  if (!m) return <Box sx={{ aspectRatio: '16 / 9', bgcolor: 'grey.200' }} />;
+  if (!m.copyrightCleared || !m.url) {
+    return (
+      <Box>
+        <MissingFileNotice kind="video" title={m.title || title} sx={{ outline: '3px dashed', outlineColor: 'warning.main' }} />
+        <Typography variant="caption" color="warning.dark" component="p">
+          Not cleared: visitors see "Video missing" until an admin clears this video.
+        </Typography>
+      </Box>
+    );
+  }
+  return <VideoPlayer title={m.title || title} showTitle={false} media={{ src: m.url, title: m.title ?? undefined }} autoplay={autoplay} loop={loop} sx={{ my: 0 }} />;
+}
+
+const PreviewPdfViewer = lazy(() => import('../../cms/components/pdf/PdfRenderer').then((m) => ({ default: m.PdfViewer })));
+
+/** A PDF section in the preview: the viewer once the document is cleared, otherwise what visitors will see. */
+function PreviewComponentPdf({ document, title, height }: ComponentPdfProps) {
+  const media = useQuery({ queryKey: ['media', document?.id], queryFn: () => getMedia(document!.id), enabled: Boolean(document) });
+  const m = media.data;
+  if (!document) return <MissingFileNotice kind="document" title={title} />;
+  if (!m) return <Box sx={{ height: PDF_HEIGHTS[height], bgcolor: 'grey.200' }} />;
+  if (!m.copyrightCleared || !m.url) {
+    return (
+      <Box>
+        <MissingFileNotice kind="document" title={m.title || title} sx={{ outline: '3px dashed', outlineColor: 'warning.main' }} />
+        <Typography variant="caption" color="warning.dark" component="p">
+          Not cleared: visitors see "Document missing" until an admin clears this document.
+        </Typography>
+      </Box>
+    );
+  }
+  return (
+    <Suspense fallback={<Box sx={{ height: PDF_HEIGHTS[height], bgcolor: 'grey.200' }} />}>
+      <PreviewPdfViewer src={m.url} title={m.title || title} height={height} />
+    </Suspense>
   );
 }
 
@@ -117,7 +167,7 @@ type PreviewSize = (typeof PREVIEW_SIZES)[number];
  * A frame of the chosen screen width, scaled down to fit the dialog. MUI breakpoints follow the browser window, so the
  * grid and the tab bar take the size from LayoutPreviewContext instead.
  */
-function ScaledFrame({ width, children }: { width: number; children: ReactNode }) {
+export function ScaledFrame({ width, children }: { width: number; children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -197,6 +247,8 @@ export default function PagePreview({ detail, drafts, open, onClose }: { detail:
         <ScaledFrame width={size.width}>
           <LayoutPreviewProvider value={size.breakpoint}>
           <ComponentImageProvider value={PreviewComponentImage}>
+          <ComponentVideoProvider value={PreviewComponentVideo}>
+          <ComponentPdfProvider value={PreviewComponentPdf}>
             {desktop && <Placeholder label="Site header" sx={{ height: LAYOUT.headerBudget }} />}
             <Box sx={{ display: 'flex', alignItems: 'flex-start' }}>
               {hasLeftNav && <Placeholder label="Section navigation" sx={{ width: LEFT_NAV.width, flex: `0 0 ${LEFT_NAV.width}px`, alignSelf: 'stretch' }} />}
@@ -224,6 +276,8 @@ export default function PagePreview({ detail, drafts, open, onClose }: { detail:
                 </Typography>
               </Box>
             )}
+          </ComponentPdfProvider>
+          </ComponentVideoProvider>
           </ComponentImageProvider>
           </LayoutPreviewProvider>
         </ScaledFrame>

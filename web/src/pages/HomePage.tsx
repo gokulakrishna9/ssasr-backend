@@ -11,7 +11,7 @@ import Quotation from "../components/Quotation";
 import NewsCard from "../components/NewsCard";
 import SectionTitle from "../components/SectionTitle";
 import ImageGallery from "../components/ImageGallery";
-import VideoPlayer from "../components/VideoPlayer";
+import KeyedVideo from "../components/KeyedVideo";
 import { heroSlides, quotes, welcomeText, welcomeTitle, welcomeImage } from "../data/home";
 import { newsEntries } from "../data/news";
 import { galleryItems } from "../data/gallery";
@@ -115,7 +115,7 @@ export default function HomePage() {
             <Typography variant="h2" gutterBottom>
               Videos
             </Typography>
-            <VideoPlayer title={teaserVideo.title} />
+            <KeyedVideo mediaKey={teaserVideo.mediaKey} title={teaserVideo.title} />
             <Button component={RouterLink} to="/gallery">
               View all videos
             </Button>

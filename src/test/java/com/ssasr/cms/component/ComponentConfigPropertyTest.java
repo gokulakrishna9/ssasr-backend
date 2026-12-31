@@ -1,5 +1,6 @@
 package com.ssasr.cms.component;
 
+import com.ssasr.cms.media.MediaKind;
 import static com.ssasr.cms.component.ConfigSchema.bool;
 import static com.ssasr.cms.component.ConfigSchema.cells;
 import static com.ssasr.cms.component.ConfigSchema.integer;
@@ -12,6 +13,8 @@ import static com.ssasr.cms.component.ConfigSchema.oneOf;
 import static com.ssasr.cms.component.ConfigSchema.optional;
 import static com.ssasr.cms.component.ConfigSchema.required;
 import static com.ssasr.cms.component.ConfigSchema.text;
+import static com.ssasr.cms.component.ConfigSchema.variant;
+import static com.ssasr.cms.component.ConfigSchema.when;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
@@ -49,7 +52,10 @@ class ComponentConfigPropertyTest {
             required("picture", media(MediaKind.IMAGE, ConfigSchema.OnMissing.DROP_ITEM)),
             optional("label", text(20).visible()),
             optional("tags", list(oneOf("X", "Y"), 0, 3))), 1, 4)),
-        optional("row", cells(5, 8)));
+        optional("row", cells(5, 8)),
+        optional("parts", list(variant("kind",
+            when("WORDS", required("words", text(30).visible()), optional("href", link())),
+            when("PICTURE", required("picture", media(MediaKind.IMAGE, ConfigSchema.OnMissing.NULL)), required("size", oneOf("S", "L")))), 0, 3)));
 
     @Override
     public String name() {
@@ -73,6 +79,7 @@ class ComponentConfigPropertyTest {
       case ConfigSchema.IsoDate d -> MAPPER.getNodeFactory().stringNode(LocalDate.of(1990, 1, 1).plusDays(r.nextInt(20_000)).toString());
       case ConfigSchema.Link l -> MAPPER.getNodeFactory().stringNode(LINKS.get(r.nextInt(LINKS.size())));
       case ConfigSchema.MediaRef m -> MAPPER.getNodeFactory().numberNode(1L + r.nextInt(3));
+      case ConfigSchema.Variant v -> build(List.copyOf(v.cases().values()).get(r.nextInt(v.cases().size())), r);
       case ConfigSchema.ObjectSpec o -> {
         ObjectNode out = MAPPER.createObjectNode();
         for (ConfigSchema.Field f : o.fields().values()) {
@@ -119,6 +126,11 @@ class ComponentConfigPropertyTest {
   private record Spot(String path, ConfigSchema.Spec spec, JsonNode node, ObjectNode parent, String key, ArrayNode array, int index) {}
 
   private static void spots(ConfigSchema.Spec spec, JsonNode node, String path, ObjectNode parent, String key, ArrayNode array, int index, List<Spot> out) {
+    if (spec instanceof ConfigSchema.Variant v) {
+      // a variant is the object of the case it names, the naming field included
+      spots(v.caseOf(node), node, path, parent, key, array, index, out);
+      return;
+    }
     out.add(new Spot(path, spec, node, parent, key, array, index));
     switch (spec) {
       case ConfigSchema.ObjectSpec o -> {
@@ -151,6 +163,7 @@ class ComponentConfigPropertyTest {
       case ConfigSchema.ListSpec l -> MAPPER.getNodeFactory().stringNode("not a list");
       case ConfigSchema.Cells c -> MAPPER.createObjectNode();
       case ConfigSchema.ObjectSpec o -> null;
+      case ConfigSchema.Variant v -> null;
     };
   }
 

@@ -166,6 +166,121 @@ class ComponentApiTest extends ContentApiTest {
     assertThat(errorFields(problem)).containsExactly("media." + noAlt.getId());
   }
 
+  // ---- the VIDEO component (layout spec, Requirements 12.4, 12.6, 12.7) ----
+
+  private Media video(String title, boolean cleared, Long poster) {
+    Media m = com.ssasr.cms.testsupport.Fixtures.media("d".repeat(31) + (title == null ? "0" : "1") + ".mp4");
+    m.setContentType("video/mp4");
+    m.setKind(com.ssasr.cms.media.MediaKind.VIDEO);
+    m.setWidth(null);
+    m.setHeight(null);
+    m.setTitle(title);
+    m.setCopyrightCleared(cleared);
+    m.setPosterMediaId(poster);
+    return mediaRepo.save(m).block();
+  }
+
+  private JsonNode createVideo(long mediaId, int status) {
+    JsonNode config = Json.of("{'video':" + mediaId + ",'autoplay':true,'loop':false}");
+    return json(send("POST", "/api/v1/admin/tabs/" + tabId + "/sections", editor, componentBody("VIDEO", config)), status);
+  }
+
+  @Test
+  void aVideoComponentTakesOnlyAVideo() {
+    assertThat(errorFields(createVideo(lab.getId(), 400))).containsExactly("component.config.video");
+    assertThat(createVideo(video("Lab tour", false, null).getId(), 201).get("section").get("component").get("type").stringValue()).isEqualTo("VIDEO");
+  }
+
+  @Test
+  void publishingNeedsATitleForEveryVideoOnThePage() {
+    Media untitled = video(null, true, null);
+    createVideo(untitled.getId(), 201);
+    JsonNode problem = json(send("POST", "/api/v1/admin/pages/" + pageId + "/publish", editor, null), 400);
+    assertThat(errorFields(problem)).containsExactly("media." + untitled.getId());
+    assertThat(problem.get("errors").get(0).get("message").stringValue()).isEqualTo("Video " + untitled.getId() + " has no title");
+  }
+
+  @Test
+  void visitorsGetAClearedVideoWithItsTitleAndClearedPosterAndNullOtherwise() {
+    Media shown = video("Lab tour", true, lab.getId());
+    createVideo(shown.getId(), 201);
+    json(send("POST", "/api/v1/admin/pages/" + pageId + "/publish", editor, null), 200);
+    JsonNode config = served("/gallery-test").get("tabs").get(0).get("sections").get(0).get("component").get("config");
+    assertThat(config.get("autoplay").booleanValue()).isTrue();
+    JsonNode v = config.get("video");
+    assertThat(v.get("kind").stringValue()).isEqualTo("VIDEO");
+    assertThat(v.get("src").stringValue()).isEqualTo("/api/v1/media/" + shown.getId());
+    assertThat(v.get("title").stringValue()).isEqualTo("Lab tour");
+    assertThat(v.get("poster").stringValue()).isEqualTo("/api/v1/media/" + lab.getId());
+
+    // withdrawn: the section stays, with no video, so the website shows "Video missing"
+    shown.setCopyrightCleared(false);
+    mediaRepo.save(shown).block();
+    pageRepo.touch(pageId, NOW_UTC.plusMinutes(1)).block();
+    JsonNode after = served("/gallery-test").get("tabs").get(0).get("sections").get(0).get("component").get("config");
+    assertThat(after.get("video").isNull()).isTrue();
+  }
+
+  // ---- PDF and DATA_TABLE (layout spec, Requirements 13.5, 13.13, 13.15, 13.16) ----
+
+  private Media document(String title, boolean cleared) {
+    Media m = com.ssasr.cms.testsupport.Fixtures.media("f".repeat(31) + (title == null ? "0" : "1") + ".pdf");
+    m.setContentType("application/pdf");
+    m.setKind(com.ssasr.cms.media.MediaKind.DOCUMENT);
+    m.setWidth(null);
+    m.setHeight(null);
+    m.setTitle(title);
+    m.setCopyrightCleared(cleared);
+    return mediaRepo.save(m).block();
+  }
+
+  private JsonNode createPdf(long mediaId, int status) {
+    JsonNode config = Json.of("{'document':" + mediaId + ",'height':'MEDIUM'}");
+    return json(send("POST", "/api/v1/admin/tabs/" + tabId + "/sections", editor, componentBody("PDF", config)), status);
+  }
+
+  @Test
+  void aPdfComponentTakesOnlyADocumentAndPublishingNeedsItsTitle() {
+    assertThat(errorFields(createPdf(lab.getId(), 400))).containsExactly("component.config.document");
+    Media untitled = document(null, true);
+    createPdf(untitled.getId(), 201);
+    JsonNode problem = json(send("POST", "/api/v1/admin/pages/" + pageId + "/publish", editor, null), 400);
+    assertThat(problem.get("errors").get(0).get("message").stringValue()).isEqualTo("Document " + untitled.getId() + " has no title");
+  }
+
+  @Test
+  void visitorsGetAClearedDocumentAndNullOtherwise() {
+    Media report = document("Annual report", true);
+    createPdf(report.getId(), 201);
+    json(send("POST", "/api/v1/admin/pages/" + pageId + "/publish", editor, null), 200);
+    JsonNode config = served("/gallery-test").get("tabs").get(0).get("sections").get(0).get("component").get("config");
+    assertThat(config.get("height").stringValue()).isEqualTo("MEDIUM");
+    assertThat(config.get("document").get("src").stringValue()).isEqualTo("/api/v1/media/" + report.getId());
+    assertThat(config.get("document").get("title").stringValue()).isEqualTo("Annual report");
+
+    report.setCopyrightCleared(false);
+    mediaRepo.save(report).block();
+    pageRepo.touch(pageId, NOW_UTC.plusMinutes(1)).block();
+    assertThat(served("/gallery-test").get("tabs").get(0).get("sections").get(0).get("component").get("config").get("document").isNull()).isTrue();
+  }
+
+  @Test
+  void aDataTableIsCheckedAndItsTextGoesToTheClaimCheck() {
+    JsonNode table = Json.of("{'caption':'Instruments','columns':[{'name':'Name','kind':'text','shown':true},{'name':'Count','kind':'number','shown':true}],"
+        + "'rows':[['PMT, a clinical grade detector',2],['Dark box',null]]}");
+    JsonNode created = json(send("POST", "/api/v1/admin/tabs/" + tabId + "/sections", editor, componentBody("DATA_TABLE", table)), 201);
+    List<String> terms = new ArrayList<>();
+    created.get("warnings").forEach(w -> terms.add(w.get("term").stringValue()));
+    assertThat(terms).containsExactly("clinical");
+
+    JsonNode uneven = Json.of("{'columns':[{'name':'Name','kind':'text','shown':true}],'rows':[['a','b']]}");
+    assertThat(errorFields(json(send("POST", "/api/v1/admin/tabs/" + tabId + "/sections", editor, componentBody("DATA_TABLE", uneven)), 400)))
+        .containsExactly("component.config.rows[0]");
+    JsonNode wrongKind = Json.of("{'columns':[{'name':'Count','kind':'number','shown':true}],'rows':[['twelve']]}");
+    assertThat(errorFields(json(send("POST", "/api/v1/admin/tabs/" + tabId + "/sections", editor, componentBody("DATA_TABLE", wrongKind)), 400)))
+        .containsExactly("component.config.rows[0][0]");
+  }
+
   @Test
   void visitorsGetClearedImagesOnlyAndASectionWithNothingToShowIsLeftOut() {
     createSectionId(tabId, "Words");

@@ -30,7 +30,8 @@ import reactor.test.StepVerifier;
 class SchemaTest extends MySqlIntegrationTest {
 
   private static final Set<String> TABLES = Set.of(
-      "app_user", "refresh_token", "page", "page_tab", "page_section", "media", "section_media", "audit_log");
+      "app_user", "refresh_token", "page", "page_tab", "page_section", "media", "section_media", "audit_log",
+      "site_chrome"); // the header and footer (layout spec, V10)
 
   @Autowired DatabaseClient db;
   @Autowired AppUserRepository users;
@@ -52,7 +53,7 @@ class SchemaTest extends MySqlIntegrationTest {
     List<String> rows = db.sql("SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank")
         .map(r -> r.get("version", String.class) + ":" + r.get("success", Boolean.class))
         .all().collectList().block();
-    assertThat(rows).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true", "8:true");
+    assertThat(rows).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true", "8:true", "9:true", "10:true");
   }
 
   @Test
@@ -99,14 +100,17 @@ class SchemaTest extends MySqlIntegrationTest {
     List<String> fks = db.sql("SELECT constraint_name AS name FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND constraint_type = 'FOREIGN KEY'")
         .map(r -> r.get("name", String.class)).all().collectList().block();
     assertThat(fks).containsExactlyInAnyOrder(
-        "fk_refresh_user", "fk_page_parent", "fk_page_user", "fk_tab_page", "fk_section_tab", "fk_sm_section", "fk_sm_media");
+        "fk_refresh_user", "fk_page_parent", "fk_page_user", "fk_tab_page", "fk_section_tab", "fk_sm_section", "fk_sm_media",
+        "fk_media_poster", // a video's poster (layout spec, V9)
+        "fk_chrome_user"); // the header and footer (layout spec, V10)
   }
 
   @Test
   void indexesForTheApiFiltersExist() {
     List<String> indexes = db.sql("SELECT DISTINCT index_name AS name FROM information_schema.statistics WHERE table_schema = DATABASE()")
         .map(r -> r.get("name", String.class)).all().collectList().block();
-    assertThat(indexes).contains("ix_page_state", "ix_page_parent", "ix_tab_page", "ix_section_tab", "uk_page_path", "uk_tab_slug", "uk_user_email");
+    assertThat(indexes).contains("ix_page_state", "ix_page_parent", "ix_tab_page", "ix_section_tab", "uk_page_path", "uk_tab_slug", "uk_user_email",
+        "uk_media_key");
   }
 
   // ---- unique keys ----

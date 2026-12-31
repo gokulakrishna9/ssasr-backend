@@ -25,6 +25,7 @@ public class DatabaseCleaner {
         .then(run("UPDATE page SET parent_id = NULL"))
         .then(run("DELETE FROM page"))
         .then(run("DELETE FROM media"))
+        .then(run("DELETE FROM site_chrome"))
         .then(run("DELETE FROM refresh_token"))
         .then(run("DELETE FROM app_user")));
   }

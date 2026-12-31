@@ -24,6 +24,10 @@ import ConfirmDialog from '../common/ConfirmDialog';
 import ConflictNotice from '../common/ConflictNotice';
 import { fieldErrorsOf, isStale, messageOf } from '../common/errors';
 import RichTextEditor from '../editor/RichTextEditor';
+import ImportWordDialog from '../importers/ImportWordDialog';
+import type { WordResult } from '../importers/ImportWordDialog';
+import { appendDoc } from '../importers/word';
+import { createWordSections, imageNotes } from '../importers/wordSections';
 import { draftOf, plainText, sameDraft } from './drafts';
 import type { SectionDraft } from './drafts';
 import { fieldLabel } from './labels';
@@ -89,6 +93,16 @@ export default function SectionEditor({ section, hasCodeContent, orderControls, 
     },
   });
   const remove = useMutation({ mutationFn: () => deleteSection(section.id), onSuccess: () => onChanged() });
+  // Word import (layout spec, Requirements 13.7 to 13.10)
+  const [wordOpen, setWordOpen] = useState(false);
+  const [wordNotes, setWordNotes] = useState<string[]>([]);
+  const wordSplit = useMutation({
+    mutationFn: (result: WordResult) => createWordSections(section.tabId, draft.placement, result),
+    onSuccess: async () => {
+      setWordOpen(false);
+      await onChanged();
+    },
+  });
   const fields = fieldErrorsOf(save.error);
   const bodyError = Object.entries(fields).find(([k]) => k === 'body' || k.startsWith('body/'));
   const entry = draft.component ? findComponent(draft.component.type) : undefined;
@@ -161,7 +175,35 @@ export default function SectionEditor({ section, hasCodeContent, orderControls, 
               </Alert>
             )
           ) : (
-            <RichTextEditor key={editorKey} initial={draft.body} label={`Text of section ${title}`} onChange={(body) => setDraft((d) => ({ ...d, body }))} error={bodyError ? `${bodyError[1]} (at ${bodyError[0].replace(/^body\/?/, '') || 'the document'})` : undefined} />
+            <Box>
+              <RichTextEditor key={editorKey} initial={draft.body} label={`Text of section ${title}`} onChange={(body) => setDraft((d) => ({ ...d, body }))} error={bodyError ? `${bodyError[1]} (at ${bodyError[0].replace(/^body\/?/, '') || 'the document'})` : undefined} />
+              <Button size="small" sx={{ mt: 1 }} onClick={() => setWordOpen(true)}>
+                Import Word document
+              </Button>
+              {wordNotes.map((n) => (
+                <Alert key={n} severity="info" sx={{ mt: 1 }} onClose={() => setWordNotes((all) => all.filter((x) => x !== n))}>
+                  {n}
+                </Alert>
+              ))}
+              <ImportWordDialog
+                open={wordOpen}
+                modes={['replace', 'append', 'split']}
+                busy={wordSplit.isPending}
+                error={wordSplit.isError ? messageOf(wordSplit.error) : null}
+                onClose={() => setWordOpen(false)}
+                onImported={(result) => {
+                  setWordNotes(imageNotes(result));
+                  if (result.mode === 'split') {
+                    wordSplit.mutate(result);
+                    return;
+                  }
+                  // replace or append: unsaved text in the editor until Save section (Requirement 13.10)
+                  setDraft((d) => ({ ...d, body: result.mode === 'replace' ? result.imported.doc : appendDoc(d.body, result.imported.doc) }));
+                  setEditorKey((k) => k + 1);
+                  setWordOpen(false);
+                }}
+              />
+            </Box>
           )}
           <LayoutControls idPrefix={`section-${section.id}`} value={draft.layout} onChange={(layout) => setDraft((d) => ({ ...d, layout }))} />
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>

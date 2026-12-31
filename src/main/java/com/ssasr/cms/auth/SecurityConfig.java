@@ -104,7 +104,7 @@ public class SecurityConfig {
             .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
             .pathMatchers("/api/v1/auth/change-password").authenticated()
             .pathMatchers("/api/v1/auth/**").permitAll()
-            .pathMatchers(HttpMethod.GET, "/api/v1/pages", "/api/v1/navigation", "/api/v1/media/**").permitAll()
+            .pathMatchers(HttpMethod.GET, "/api/v1/pages", "/api/v1/navigation", "/api/v1/site-chrome", "/api/v1/media/**").permitAll()
             .pathMatchers(HttpMethod.GET, "/api/v1/openapi.json/**", "/api/v1/docs", "/api/v1/swagger-ui/**", "/webjars/**").permitAll()
             .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
             .pathMatchers("/actuator/**").access(signedIn(ADMIN))

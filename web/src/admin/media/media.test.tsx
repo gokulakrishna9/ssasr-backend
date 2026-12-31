@@ -57,7 +57,8 @@ describe('the Media screen', () => {
     await userEvent.type(alt, 'A new alt');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(m.of('PUT', '/admin/media/2')).toHaveLength(1));
-    expect(m.of('PUT', '/admin/media/2')[0].body).toEqual({ version: 0, altText: 'A new alt', caption: '', credit: '', copyrightNote: '' });
+    // Every field is sent, the video fields too: the server replaces them all (layout spec, Requirement 12.4).
+    expect(m.of('PUT', '/admin/media/2')[0].body).toEqual({ version: 0, altText: 'A new alt', caption: '', credit: '', copyrightNote: '', title: '', description: '', posterMediaId: null });
   });
 
   it('an Admin clears an image with its version and sees a refused delete', async () => {
@@ -88,7 +89,8 @@ describe('the Media screen', () => {
       'GET /admin/media/5/file': { body: {} },
     });
     renderAdmin('/admin/media');
-    const input = (await screen.findByLabelText('Choose image files')) as HTMLInputElement;
+    // The Media screen takes images, videos and PDF files (layout spec, Requirement 13.18).
+    const input = (await screen.findByLabelText('Choose files')) as HTMLInputElement;
     const ok = new File([new Uint8Array(10)], 'ok.png', { type: 'image/png' });
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
     const fake = new File(['text'], 'fake.png', { type: 'image/png' });

@@ -46,6 +46,9 @@ export default function AdminLayout() {
             <Button component={NavLink} to="/admin/media" sx={navSx}>
               Media
             </Button>
+            <Button component={NavLink} to="/admin/site-chrome" sx={navSx}>
+              Header and footer
+            </Button>
             {isAdmin && (
               <Button component={NavLink} to="/admin/users" sx={navSx}>
                 Users

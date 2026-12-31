@@ -1,5 +1,6 @@
 package com.ssasr.cms.component;
 
+import com.ssasr.cms.media.MediaKind;
 import com.ssasr.cms.common.error.InvalidRequestException;
 import com.ssasr.cms.media.Media;
 import com.ssasr.cms.media.MediaRepository;
@@ -45,7 +46,7 @@ public class ComponentService {
       Set<Long> referenced = ComponentValidator.referencedMediaIds(type, config);
       Mono<Map<Long, MediaKind>> existing = referenced.isEmpty()
           ? Mono.just(Map.of())
-          : media.findByIdIn(referenced).collectMap(Media::getId, m -> MediaKind.ofContentType(m.getContentType()));
+          : media.findByIdIn(referenced).collectMap(Media::getId, Media::getKind);
       return existing.map(kinds -> switch (ComponentValidator.validate(type, config, kinds)) {
         case ComponentValidator.Valid valid -> valid;
         case ComponentValidator.Invalid invalid -> throw InvalidRequestException.of(field(invalid.path()), invalid.message());

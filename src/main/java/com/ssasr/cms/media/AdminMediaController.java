@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.http.codec.multipart.Part;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -44,11 +45,33 @@ public class AdminMediaController {
         ResponseEntity.status(HttpStatus.CREATED).header("Location", "/api/v1/admin/media/" + created.id()).body(created));
   }
 
+  /**
+   * A video (MP4, WebM) or PDF document as the raw request body (layout spec, Requirements 12.1 to 12.3 and 13), so a
+   * large file is streamed to disk instead of passing through the multipart reader. {@code name} is the client's file
+   * name, kept for display only.
+   */
+  @PostMapping("/files")
+  public Mono<ResponseEntity<MediaResponse>> uploadFile(@AuthenticationPrincipal Jwt jwt,
+      @RequestParam(required = false) String name, ServerHttpRequest request) {
+    long declared = request.getHeaders().getContentLength();
+    return service.uploadFile(request.getBody(), declared >= 0 ? declared : null, name, CurrentUser.of(jwt).id())
+        .map(created -> ResponseEntity.status(HttpStatus.CREATED).header("Location", "/api/v1/admin/media/" + created.id()).body(created));
+  }
+
   @GetMapping
   public Mono<PageResponse<MediaResponse>> list(@RequestParam(required = false) Boolean cleared,
+      @RequestParam(required = false) MediaKind kind,
       @RequestParam(required = false) String q, @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size) {
-    return service.list(cleared, q, PageParams.of(page, size));
+    return service.list(cleared, kind, q, PageParams.of(page, size));
+  }
+
+  /** The key built-in pages find the file by, for example {@code lab-tour} (Requirement 12.8). ADMIN only. */
+  @PutMapping("/{id}/key")
+  @PreAuthorize("hasRole('ADMIN')")
+  public Mono<MediaResponse> key(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+      @Valid @RequestBody MediaKeyRequest request) {
+    return service.setKey(id, request, CurrentUser.of(jwt).id());
   }
 
   @GetMapping("/{id}")

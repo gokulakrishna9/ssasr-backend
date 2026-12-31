@@ -38,7 +38,7 @@ class MediaServiceFailureTest {
     MediaRepository repository = mock(MediaRepository.class);
     when(repository.save(any(Media.class))).thenReturn(Mono.error(new IllegalStateException("database is down")));
     MediaService service = new MediaService(repository, mock(MediaSearchRepository.class), mock(SectionMediaRepository.class),
-        mock(PageRepository.class), storage, mock(AuditService.class), mock(TransactionalOperator.class),
+        mock(PageRepository.class), storage, new StreamingUpload(storage, MediaLimits.DEFAULT), mock(AuditService.class), mock(TransactionalOperator.class),
         Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC));
 
     byte[] png = ImageSamples.png(4, 4);

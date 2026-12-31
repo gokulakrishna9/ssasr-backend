@@ -34,4 +34,6 @@ public final class AuditActions {
   public static final String TAB = "TAB";
   public static final String SECTION = "SECTION";
   public static final String MEDIA = "MEDIA";
+  /** The header and footer (layout spec, Requirement 15.6); the rows have no id. */
+  public static final String SITE_CHROME = "SITE_CHROME";
 }

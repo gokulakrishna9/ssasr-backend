@@ -11,8 +11,12 @@ export interface PublicMediaRef {
   src: string;
   alt?: string;
   credit?: string;
+  /** The name of a video or document. */
+  title?: string;
   width?: number;
   height?: number;
+  /** A video's poster image, when it is cleared too. */
+  poster?: string;
 }
 
 export interface CarouselSlide<I> {

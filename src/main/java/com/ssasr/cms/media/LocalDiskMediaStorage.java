@@ -5,20 +5,23 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 /**
- * Files in one directory ({@code ssasr.image-dir}). Only names the service generates are accepted: 32 hex
+ * Files in one directory ({@code ssasr.image-dir}): images, videos and documents. Only names the service generates are accepted: 32 hex
  * characters and a known extension. A name that does not match, or that resolves outside the directory,
  * is refused before the disk is touched, so no client-supplied text becomes part of a path.
  *
@@ -28,7 +31,9 @@ import reactor.core.scheduler.Schedulers;
 @Component
 public class LocalDiskMediaStorage implements MediaStorage {
   private static final Logger LOG = LoggerFactory.getLogger(LocalDiskMediaStorage.class);
-  static final Pattern FILE_NAME = Pattern.compile("[0-9a-f]{32}\\.(jpg|png|gif|webp)");
+  static final Pattern FILE_NAME = Pattern.compile("[0-9a-f]{32}\\.(jpg|png|gif|webp|mp4|webm|pdf)");
+  /** The temporary file of a streaming upload: a stem of 32 hex characters (layout spec, Requirement 12.3). */
+  static final Pattern UPLOAD_NAME = Pattern.compile("[0-9a-f]{32}\\.upload");
 
   private final Path root;
 
@@ -74,6 +79,34 @@ public class LocalDiskMediaStorage implements MediaStorage {
     });
   }
 
+  @Override
+  public Mono<Void> writeUpload(String stem, Flux<DataBuffer> content) {
+    return Mono.defer(() -> {
+      Path upload = resolve(stem + ".upload");
+      return DataBufferUtils.write(content, upload, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+          .onErrorResume(e -> deleteQuietly(upload).then(Mono.error(e)))
+          // the client went away: nothing reads the file, so it goes
+          .doOnCancel(() -> deleteQuietly(upload).subscribe());
+    });
+  }
+
+  @Override
+  public Mono<Void> keepUpload(String stem, String fileName) {
+    return Mono.defer(() -> {
+      Path upload = resolve(stem + ".upload");
+      Path target = resolve(fileName);
+      return Mono.fromCallable(() -> Files.move(upload, target, StandardCopyOption.ATOMIC_MOVE))
+          .subscribeOn(Schedulers.boundedElastic())
+          .then()
+          .onErrorResume(e -> deleteQuietly(upload).then(Mono.error(e)));
+    });
+  }
+
+  @Override
+  public Mono<Void> discardUpload(String stem) {
+    return Mono.defer(() -> deleteQuietly(resolve(stem + ".upload")));
+  }
+
   private Mono<Void> deleteQuietly(Path path) {
     return Mono.fromCallable(() -> Files.deleteIfExists(path))
         .subscribeOn(Schedulers.boundedElastic())
@@ -84,10 +117,13 @@ public class LocalDiskMediaStorage implements MediaStorage {
         .then();
   }
 
-  /** The path of a stored name; the name must be one this class generates (optionally with {@code .part}). */
+  /**
+   * The path of a stored name; the name must be one this class generates (optionally with {@code .part}), or the
+   * upload file of a streaming upload.
+   */
   private Path resolve(String name) {
     String bare = name.endsWith(".part") ? name.substring(0, name.length() - ".part".length()) : name;
-    if (!FILE_NAME.matcher(bare).matches()) {
+    if (!FILE_NAME.matcher(bare).matches() && !UPLOAD_NAME.matcher(name).matches()) {
       throw new IllegalArgumentException("Not a stored file name");
     }
     Path path = root.resolve(name).normalize();

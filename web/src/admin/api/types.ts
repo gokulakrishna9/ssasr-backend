@@ -114,8 +114,13 @@ export interface SectionChange {
   warnings: ClaimWarning[];
 }
 
+/** What a media file is (layout spec, Requirements 12 and 13). */
+export type MediaKind = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+
 export interface Media {
   id: number;
+  /** Missing from backends before videos. */
+  kind?: MediaKind;
   contentType: string;
   sizeBytes: number;
   width: number | null;
@@ -124,6 +129,13 @@ export interface Media {
   altText: string | null;
   caption: string | null;
   credit: string | null;
+  /** The name of a video or document; needed before a page with it is published. */
+  title?: string | null;
+  description?: string | null;
+  /** An image shown before a video plays. */
+  posterMediaId?: number | null;
+  /** The key built-in pages find the file by (for example lab-tour). */
+  key?: string | null;
   copyrightCleared: boolean;
   copyrightNote: string | null;
   version: number;

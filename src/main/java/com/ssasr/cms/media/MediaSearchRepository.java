@@ -11,7 +11,7 @@ import org.springframework.data.relational.core.query.Query;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
 
-/** The admin media library: newest first, optionally only cleared or uncleared images, optionally a text match. */
+/** The admin media library: newest first, optionally by clearance and kind, optionally a text match. */
 @Repository
 public class MediaSearchRepository {
 
@@ -23,18 +23,23 @@ public class MediaSearchRepository {
 
   /**
    * @param cleared {@code null} for all, {@code true} for cleared images only, {@code false} for uncleared only
-   * @param q       contains-match on the original file name, alt text and caption; may be null
+   * @param kind    {@code null} for every kind
+   * @param q       contains-match on the original file name, alt text, caption and title; may be null
    */
-  public Mono<PageResponse<Media>> search(Boolean cleared, String q, PageParams params) {
+  public Mono<PageResponse<Media>> search(Boolean cleared, MediaKind kind, String q, PageParams params) {
     Criteria criteria = Criteria.empty();
     if (cleared != null) {
       criteria = criteria.and("copyrightCleared").is(cleared);
+    }
+    if (kind != null) {
+      criteria = criteria.and("kind").is(kind.name());
     }
     if (q != null && !q.isBlank()) {
       String pattern = SqlLike.contains(q);
       criteria = criteria.and(Criteria.where("originalName").like(pattern)
           .or("altText").like(pattern)
-          .or("caption").like(pattern));
+          .or("caption").like(pattern)
+          .or("title").like(pattern));
     }
     Query filter = Query.query(criteria);
     Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));

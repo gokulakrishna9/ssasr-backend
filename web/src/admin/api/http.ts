@@ -154,6 +154,51 @@ export async function fetchImage(adminUrl: string, signal?: AbortSignal): Promis
   return URL.createObjectURL(await response.blob());
 }
 
+function xhrSend<T>(path: string, file: File, token: string | null, onProgress: (fraction: number) => void): Promise<{ status: number; body: T | Problem | null }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${apiBase()}${path}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let body: T | Problem | null = null;
+      try {
+        body = xhr.responseText ? (JSON.parse(xhr.responseText) as T | Problem) : null;
+      } catch {
+        body = null;
+      }
+      resolve({ status: xhr.status, body });
+    };
+    xhr.onerror = () => resolve({ status: 0, body: null });
+    xhr.onabort = () => resolve({ status: 0, body: null });
+    xhr.send(file);
+  });
+}
+
+/**
+ * Sends a large file (a video or PDF document) as the raw request body, reporting the share sent so far (layout
+ * spec, Requirement 13.18). `fetch` cannot report upload progress; XMLHttpRequest can. No timeout: a 200 MB file
+ * takes as long as the connection needs. On a 401 it refreshes once and sends again.
+ */
+export async function uploadWithProgress<T>(path: string, file: File, onProgress: (fraction: number) => void): Promise<T> {
+  let answer = await xhrSend<T>(path, file, getSession().accessToken, onProgress);
+  if (answer.status === 401 && (await refreshSession())) {
+    onProgress(0);
+    answer = await xhrSend<T>(path, file, getSession().accessToken, onProgress);
+  }
+  if (answer.status === 401) setSignedOut();
+  if (answer.status === 0) throw new AdminApiError(0, null, null, 'The upload stopped: the server cannot be reached. Check the connection and try again.');
+  if (answer.status < 200 || answer.status >= 300) {
+    const problem = answer.body as Problem | null;
+    throw new AdminApiError(answer.status, problem, null, problem?.detail ?? `HTTP ${answer.status}`);
+  }
+  return answer.body as T;
+}
+
 /** For tests. */
 export function resetRefresh(): void {
   refreshing = null;

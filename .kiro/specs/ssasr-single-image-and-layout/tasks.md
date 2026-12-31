@@ -148,44 +148,45 @@ Conventions for every task:
     - **Property 3: Any configuration built from a type's schema is accepted, and any single change outside the schema is refused with the path of that field**
     - **Validates: Requirements 11.3, 18.3**
 
-- [ ] 9. Videos
-  - [ ] 9.1 Media kinds and streaming upload
+- [x] 9. Videos
+  - [x] 9.1 Media kinds and streaming upload
     - `V8__media_kinds.sql`; `MediaKind`; `FileSniffer` (MP4, WebM, PDF); `StreamingUpload` on `POST /api/v1/admin/media/files` (limits from `SSASR_VIDEO_MAX_MB` 200 and 20 MB for PDF, 413 before and during reading, partial files deleted, atomic move); `LocalDiskMediaStorage` accepts `.mp4`, `.webm`, `.pdf`; title, description, poster, clearance; ranges on the public address
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.10_
-  - [ ] 9.2 Media keys and the VIDEO type
+  - [x] 9.2 Media keys and the VIDEO type
     - `PUT /api/v1/admin/media/{id}/key` (ADMIN, unique, 409), `GET /api/v1/media/key/{key}`; `VideoComponent` schema; `VideoPlayer` with `media`, `MissingFileNotice`, `useMediaByKey('lab-tour')` on the Home and Gallery pages; upload with progress in the media library, kind chips and filter
     - _Requirements: 12.6, 12.7, 12.8, 12.9, 13.18_
-  - [ ]* 9.3 Write the video tests
+  - [x]* 9.3 Write the video tests
     - Backend: MP4 and WebM from their bytes, other files refused, limit with no partial file left, uncleared not served, 206 with the right bytes and 416, key lookup and uniqueness
     - Website: `VIDEO` renderer and form, "Video missing" on a Component and on Home and Gallery
     - _Requirements: 18.4, 18.11_
 
-- [ ] 10. Excel, Word and PDF
-  - [ ] 10.1 Excel and CSV to Table_Data
+- [x] 10. Excel, Word and PDF
+  - [x] 10.1 Excel and CSV to Table_Data
     - Add `read-excel-file` and `papaparse`; `web/src/admin/importers/sheet.ts` with the five steps of design "Excel and CSV to Table_Data"; the import dialog (sheet, header row, preview, dropped parts, limits); `DataTableComponent` schema and `check`; the `DATA_TABLE` renderer (scrolling region, header cells, `en-IN` formats) and form
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6_
-  - [ ] 10.2 Word to rich text
+  - [x] 10.2 Word to rich text
     - Add `mammoth`; `web/src/admin/importers/word.ts` (style map, images collected not placed, `generateJSON` with the editor's extensions, dropped list, three insert modes); embedded images uploaded uncleared and listed for the Editor to place by hand
     - _Requirements: 13.7, 13.8, 13.9, 13.10, 13.11_
-  - [ ] 10.3 PDF documents and the viewer
+  - [x] 10.3 PDF documents and the viewer
     - PDF through the streaming upload; public headers (`attachment`, sandbox policy); `PdfComponent` schema; add `pdfjs-dist`; lazy `PdfViewer` with `isEvalSupported: false`, the worker from the build, page navigation, zoom, fit width, text layer, download link; "Document missing"
     - _Requirements: 13.12, 13.13, 13.14, 13.15, 13.16_
-  - [ ]* 10.4 Write the file tests
+  - [x]* 10.4 Write the file tests
     - Backend: PDF from its bytes, other files refused, 20 MB, uncleared not served, ranges, the response headers
     - Website: sheet importer (kinds, dates, formula values, merged cells, header row, sheet choice, limits, dropped parts) and Word importer (each kept element, heading levels, dropped elements, link schemes, images uploaded and listed, three insert modes) against small sample files in `web/src/admin/importers/__fixtures__/`; `DATA_TABLE` and `PDF` renderers and missing notices
     - _Requirements: 18.9, 18.10_
-  - [ ]* 10.5 Write property test: Table_Data
+  - [x]* 10.5 Write property test: Table_Data
     - **Property 4: Any Table_Data within the limits is accepted, and any table with a wrong value kind, uneven rows or over a limit is refused with its path**
     - **Validates: Requirements 13.5, 18.9**
 
-- [ ] 11. Header and footer
-  - [ ] 11.1 Backend
+- [x] 11. Header and footer
+  - [x] 11.1 Backend
     - `V9__site_chrome.sql`; package `chrome` with the schema of design "Header and footer" (`variant` added to `ConfigSchema`), the admin `GET`, `PUT` and `publish` (EDITOR may publish, ADMIN removes published Extra_Items), the public `GET /api/v1/site-chrome` with `ETag`, audit
     - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 15.8, 15.13_
-  - [ ] 11.2 Website and admin screen
+  - [x] 11.2 Website and admin screen
     - `useSiteChrome`; `SiteHeader` and `SiteFooter` with Logo, Title and Extra_Items and the fallbacks; phone and tablet rules; `SiteChromeScreen` with the two panels and the preview; the layout check with the test header and footer
+    - Footer: 6 items, one line on desktop, 200 px budget with a published footer (owner, D-1)
     - _Requirements: 15.4, 15.9, 15.10, 15.11, 15.12_
-  - [ ]* 11.3 Write the header and footer tests
+  - [x]* 11.3 Write the header and footer tests
     - Backend: values and limits, 409, roles, audit, claims, draft and published, public answer and `ETag`, image left out
     - Website: Logo and Title shown, hidden and falling back, each Extra_Item kind, style and height, phone and tablet, fallback while the backend does not answer
     - _Requirements: 18.5, 18.6_
@@ -222,4 +223,8 @@ Conventions for every task:
 - **2026-12-30, real local database converted (owner's choice B).** First the stopped volume `ssasr-backend_mysql-data` was copied to `ssasr-backend_mysql-data-before-t6` (197 files, 201 MB, checksums equal); to undo, copy it back while MySQL is stopped. Then the Task 6 jar ran once against `ssasr-backend-mysql-1` (seed off). The before and after numbers equal those of the copy: migration 4 to 7, 80 pages to 26, 54 sub-pages into Tabs of 12 pages, 267 Sections, the 207 sub-page Sections unchanged, 54 audit rows, a two-level public menu. The jar was stopped and the MySQL container left stopped, as before. The owner's `ssasr-backend-backend-1` image still has the older code; it should not be used with this database. The backup volume stays until the owner says it can go.
 - **2026-12-30, task 7 done.** See design "As built (task 7)". `web/`: 888 tests (12 new in `LeftNavFrame.test.tsx`), type check, build; `npm run layout:check` (now with `--leftnav collapsed`) 469 of 469 measurements plus 248 with the panel hidden; 4 of those are taller (Featured Research and Collaborate > Academic, from pictures that grow with the width), within their Extended budget. Checked in Chrome at 1366 x 768 (open and hidden) and 375 x 667 (button and drawer). The panel switches at the header breakpoint (1024 px) instead of `md`. No backend change.
 - **2026-12-30, task 8 done.** See design "As built (task 8)". `mvn verify` 676 tests (24 new: `ComponentValidatorTest`, `ComponentConfigPropertyTest`, `ComponentApiTest`; one skipped as before), coverage met; `web/`: 913 tests (25 new in `CarouselRenderer.test.tsx`, `ComponentSection.test.tsx`, `CarouselForm.test.tsx`, `components.test.tsx`), type check, build (the carousel renderer and form are separate 5 KB chunks, neither in the entry file); `npm run layout:check` 469 of 469 plus 248 with the panel hidden. The seeded parity check was not rerun: the seed has no component sections, and the public form of a text section is unchanged (tested in `ComponentApiTest`). The JSON request limit was never applied by its old key; it is now `spring.http.codecs.max-in-memory-size: 320KB`.
-- **Next:** task 9 (videos).
+- **2026-12-30, task 9 done.** See design "As built (task 9)". `mvn verify` 693 tests (17 new: `StreamingUploadTest`, `VideoApiTest`, three in `ComponentApiTest`; one skipped as before), coverage met; `web/`: 930 tests (17 new in `KeyedVideo.test.tsx`, `videos.test.tsx`, `VideoForm.test.tsx`), type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden. The README now says the nginx body limit must be above the video limit (it said 6 MB), and that the backup of the `images` volume covers videos and PDF files. No real video file was played in a browser: the tests use the leading bytes of each format, and the range answers are checked byte by byte.
+- **2026-12-30, task 10 done.** See design "As built (task 10)". `mvn verify` 706 tests (13 new: `DataTablePropertyTest`, `DocumentApiTest`, PDF and `DATA_TABLE` cases in `ComponentApiTest`; one skipped as before), coverage met. `web/`: 976 tests (46 new: the sheet and Word importers against sample files, both import dialogs, the three Word insert modes in the page editor, the `DATA_TABLE` and `PDF` renderers and forms, "Document missing"), type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden. pdf.js, mammoth, read-excel-file and papaparse are in lazy chunks; the entry file loads none of them. Not done: `csp-check.mjs` and a real PDF in a browser. The pages it visits have no PDF section, and the tests replace pdf.js with a fake. The policy allows the worker (`worker-src 'self' blob:`), and Spring serves `.mjs` as `text/javascript`.
+- **2026-12-31, task 11 built; 11.2 open on owner decision D-1.** See design "As built (task 11)". `mvn verify` 716 tests (10 new in `SiteChromeApiTest`; `ComponentConfigPropertyTest` now covers variants; one skipped as before), coverage met. `web/`: 999 tests (23 new in `SiteChrome.test.tsx` and `SiteChromeScreen.test.tsx`), type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden, so the header and footer without published content measure as before. `npm run layout:check:chrome` (the largest header and footer an Editor can publish): no sideways scrolling at any size, and the header is one row of 88 px at 1920 x 1080. It fails only on the footer budget: 484 px against 120, which pushes 46 Compact and 7 Extended pages over their height. A footer with a single short text is already 150 px. The owner chooses how to resolve this (D-1).
+- **2026-12-31, task 11 done (owner chose A for D-1).** The footer takes 6 items; on desktop its row is one line with ellipses; with `--chrome test` the check allows a 200 px footer and adds the footer's growth over 108 px to each page budget. `mvn verify` 716 tests (`SiteChromeApiTest` also refuses 7 footer items), coverage met. `web/`: 1000 tests, type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden; `npm run layout:check:chrome` 469 of 469, no sideways scrolling, footer 189 px and header 88 px at 1920 x 1080.
+- **Next:** task 12 (steering, documents and final checks).

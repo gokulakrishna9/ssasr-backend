@@ -3,9 +3,13 @@ package com.ssasr.cms.media;
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-/** An uploaded image. Visitors see it only when {@code copyrightCleared} is true. Timestamps are UTC. */
+/**
+ * An uploaded image, video or document. Visitors see it only when {@code copyrightCleared} is true. Timestamps are
+ * UTC.
+ */
 @Table("media")
 public class Media {
 
@@ -15,7 +19,16 @@ public class Media {
   private String fileName;
   private String originalName;
   private String contentType;
-  private int sizeBytes;
+  private MediaKind kind = MediaKind.IMAGE;
+  private long sizeBytes;
+  /** The name of a video or document, the counterpart of an image's alt text; required before publishing. */
+  private String title;
+  private String description;
+  /** An image of the library shown before a video plays. */
+  private Long posterMediaId;
+  /** A unique name an ADMIN gives the file, so built-in pages can find it (for example {@code lab-tour}). */
+  @Column("media_key")
+  private String mediaKey;
   private Integer width;
   private Integer height;
   private String altText;
@@ -61,12 +74,52 @@ public class Media {
     this.contentType = contentType;
   }
 
-  public int getSizeBytes() {
+  public long getSizeBytes() {
     return sizeBytes;
   }
 
-  public void setSizeBytes(int sizeBytes) {
+  public void setSizeBytes(long sizeBytes) {
     this.sizeBytes = sizeBytes;
+  }
+
+  public MediaKind getKind() {
+    return kind;
+  }
+
+  public void setKind(MediaKind kind) {
+    this.kind = kind;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public void setTitle(String title) {
+    this.title = title;
+  }
+
+  public String getDescription() {
+    return description;
+  }
+
+  public void setDescription(String description) {
+    this.description = description;
+  }
+
+  public Long getPosterMediaId() {
+    return posterMediaId;
+  }
+
+  public void setPosterMediaId(Long posterMediaId) {
+    this.posterMediaId = posterMediaId;
+  }
+
+  public String getMediaKey() {
+    return mediaKey;
+  }
+
+  public void setMediaKey(String mediaKey) {
+    this.mediaKey = mediaKey;
   }
 
   public Integer getWidth() {

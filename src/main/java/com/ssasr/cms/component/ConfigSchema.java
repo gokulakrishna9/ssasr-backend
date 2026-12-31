@@ -1,11 +1,13 @@
 package com.ssasr.cms.component;
 
+import com.ssasr.cms.media.MediaKind;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The closed vocabulary a component type uses to describe its configuration (layout spec, design "Component
@@ -15,7 +17,7 @@ public final class ConfigSchema {
   private ConfigSchema() {}
 
   /** One field spec. */
-  public sealed interface Spec permits Text, IntegerSpec, Bool, OneOf, IsoDate, Link, MediaRef, ObjectSpec, ListSpec, Cells {}
+  public sealed interface Spec permits Text, IntegerSpec, Bool, OneOf, IsoDate, Link, MediaRef, ObjectSpec, ListSpec, Cells, Variant {}
 
   /**
    * A string without control characters (line breaks are allowed), at most {@code max} characters. {@code shown}
@@ -58,8 +60,51 @@ public final class ConfigSchema {
 
   public record ListSpec(Spec item, int min, int max) implements Spec {}
 
-  /** A list of plain values (string, number, boolean or null), for tables. */
-  public record Cells(int maxItems, int maxText) implements Spec {}
+  /**
+   * A list of plain values (string, number, boolean or null), for tables. {@code shown} marks the strings as text a
+   * Visitor reads; they go to the claim check. Set it with {@link #visible()}.
+   */
+  public record Cells(int maxItems, int maxText, boolean shown) implements Spec {
+    public Cells visible() {
+      return new Cells(maxItems, maxText, true);
+    }
+  }
+
+  /**
+   * An object that is one of several kinds, named by the text field {@code field} (for example {@code kind: "TEXT"}).
+   * Each case is a whole object spec whose first field is {@code field} with its one allowed name; build it with
+   * {@link #variant}.
+   */
+  public record Variant(String field, Map<String, ObjectSpec> cases) implements Spec {
+    /** The case a value names, or null when it names none. */
+    public ObjectSpec caseOf(JsonNode node) {
+      if (node == null || !node.isObject()) {
+        return null;
+      }
+      JsonNode name = node.get(field);
+      return name != null && name.isString() ? cases.get(name.stringValue()) : null;
+    }
+  }
+
+  /** One case of a {@link Variant}: its name and its fields (without the naming field). */
+  public record Case(String name, Field[] fields) {}
+
+  public static Case when(String name, Field... fields) {
+    return new Case(name, fields);
+  }
+
+  public static Variant variant(String field, Case... cases) {
+    Map<String, ObjectSpec> byName = new LinkedHashMap<>();
+    for (Case c : cases) {
+      Field[] all = new Field[c.fields().length + 1];
+      all[0] = required(field, oneOf(c.name()));
+      System.arraycopy(c.fields(), 0, all, 1, c.fields().length);
+      if (byName.put(c.name(), object(all)) != null) {
+        throw new IllegalArgumentException("Case named twice: " + c.name());
+      }
+    }
+    return new Variant(field, java.util.Collections.unmodifiableMap(byName));
+  }
 
   // ---- factories, so a type reads like its schema ----
 
@@ -121,7 +166,7 @@ public final class ConfigSchema {
   }
 
   public static Cells cells(int maxItems, int maxText) {
-    return new Cells(maxItems, maxText);
+    return new Cells(maxItems, maxText, false);
   }
 
   /** The names of a OneOf, for messages. */

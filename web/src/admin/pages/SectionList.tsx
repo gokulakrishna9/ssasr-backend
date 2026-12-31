@@ -28,6 +28,9 @@ import { componentTypes, findComponent } from '../../cms/components/registry';
 import { EMPTY_DOC } from './drafts';
 import type { SectionDraft } from './drafts';
 import SectionEditor from './SectionEditor';
+import ImportWordDialog from '../importers/ImportWordDialog';
+import type { WordResult } from '../importers/ImportWordDialog';
+import { createWordSections, imageNotes } from '../importers/wordSections';
 
 /** Moves one id by `delta` places. */
 export function moved(ids: number[], id: number, delta: number): number[] {
@@ -91,6 +94,17 @@ export default function SectionList({ tabId, placement, title, sections, hasCode
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   // The component type whose new-section dialog is open (layout spec, Requirement 11.9).
   const [newComponent, setNewComponent] = useState<string | null>(null);
+  // new Sections from a Word document (layout spec, Requirement 13.10)
+  const [wordOpen, setWordOpen] = useState(false);
+  const [wordNotes, setWordNotes] = useState<string[]>([]);
+  const wordCreate = useMutation({
+    mutationFn: (result: WordResult) => createWordSections(tabId, placement, result),
+    onSuccess: async (first) => {
+      setWordOpen(false);
+      if (first !== null) setAdded(first);
+      await onChanged();
+    },
+  });
   const key = serverOrder.join(',');
   useEffect(() => setOrder(key ? key.split(',').map(Number) : []), [key]);
   const byId = new Map(sections.map((s) => [s.id, s]));
@@ -179,7 +193,31 @@ export default function SectionList({ tabId, placement, title, sections, hasCode
             {entry.label}
           </MenuItem>
         ))}
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            setWordOpen(true);
+          }}
+        >
+          Import Word document
+        </MenuItem>
       </Menu>
+      {wordNotes.map((n) => (
+        <Alert key={n} severity="info" sx={{ mt: 1 }} onClose={() => setWordNotes((all) => all.filter((x) => x !== n))}>
+          {n}
+        </Alert>
+      ))}
+      <ImportWordDialog
+        open={wordOpen}
+        modes={['single', 'split']}
+        busy={wordCreate.isPending}
+        error={wordCreate.isError ? messageOf(wordCreate.error) : null}
+        onClose={() => setWordOpen(false)}
+        onImported={(result) => {
+          setWordNotes(imageNotes(result));
+          wordCreate.mutate(result);
+        }}
+      />
       {newComponent && (
         <NewComponentDialog
           type={newComponent}

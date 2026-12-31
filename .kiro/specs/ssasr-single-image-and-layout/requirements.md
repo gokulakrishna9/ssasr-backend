@@ -307,7 +307,7 @@ The terms of the `ssasr-backend` glossary (Backend, Visitor, Editor, Admin, Page
 
 1. THE Backend SHALL store one header and one footer for the whole website; there is one website, whose menu links to all its Pages, including the BioPhoton Pages (owner, Q17).
 2. THE header SHALL have a Logo and a Title, and so SHALL the footer. A Logo is an image from the Media library (by Media id) with a Height from a fixed list (`SMALL`, `MEDIUM`, `LARGE`). A Title is plain text of at most 120 characters. Both link to the home page (owner, Q18).
-3. THE header and the footer SHALL each also hold an ordered list of Extra_Items: a text label (plain text of at most 120 characters with a Text_Style from `TITLE`, `SUBTITLE`, `SMALL`) or an image (by Media id, with a Height), each with an optional link (the link rules of the rich text), at most 4 in the header and 12 in the footer. No HTML, CSS or colours (D16).
+3. THE header and the footer SHALL each also hold an ordered list of Extra_Items: a text label (plain text of at most 120 characters with a Text_Style from `TITLE`, `SUBTITLE`, `SMALL`) or an image (by Media id, with a Height), each with an optional link (the link rules of the rich text), at most 4 in the header and 6 in the footer (owner, D-1; it was 12). No HTML, CSS or colours (D16).
 4. THE header SHALL show the Logo and the Title where today's logo is, and its Extra_Items before the menu. THE footer SHALL show its Logo, Title and Extra_Items in one row above today's contact and related-site columns.
 5. THE Logo, the Title and each Extra_Item SHALL each be shown or hidden. An image uses the alt text of its Media record.
 6. A change SHALL follow the rules of every other change: the `version` field (409 on a stale version), an EDITOR may change everything and an ADMIN may delete Extra_Items, an audit row, and the claim check on the texts.
@@ -316,7 +316,7 @@ The terms of the `ssasr-backend` glossary (Backend, Visitor, Editor, Admin, Page
 9. WHEN a Logo or a Title is not published, missing or hidden, THE website SHALL show today's logo and site name in its place; WHILE the Backend does not answer, it SHALL show today's header and footer. Nothing changes until an Editor publishes.
 10. THE admin screens SHALL have a "Header and footer" screen: edit the Logo and the Title of each, add, edit, hide, reorder (drag and drop and keyboard) and delete Extra_Items, pick images with the Media picker, and preview the header and footer at phone, tablet and desktop width with unsaved changes.
 11. ON phone and tablet widths, THE header SHALL keep one row and its menu button: the Logo and Title scale down, the Title MAY be shortened with an ellipsis, and Extra_Items move into the menu drawer. THE footer SHALL wrap its row.
-12. THE header and footer SHALL keep the layout rules of today: the 1920 x 1080 layout check passes, and the page shows no horizontal scroll from 320 px to 1920 px wide.
+12. THE header and footer SHALL keep the layout rules of today: the 1920 x 1080 layout check passes, and the page shows no horizontal scroll from 320 px to 1920 px wide. With a published footer (owner, D-1): on desktop the footer row is one line, with long texts cut with an ellipsis; the footer may be at most 200 px high instead of 120 px; and a page may be taller than its budget by what the footer grew over today's 108 px.
 13. THE menu entries are not edited here; they follow Requirement 17 and the `ssasr-backend` spec.
 
 ### Requirement 16: Collapsible Left Navigation
