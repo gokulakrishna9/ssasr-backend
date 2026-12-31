@@ -178,6 +178,10 @@
                     <include>com.ssasr.cms.page</include>
                     <include>com.ssasr.cms.auth</include>
                     <include>com.ssasr.cms.richtext</include>
+                    <!-- layout spec, Requirement 18.14 -->
+                    <include>com.ssasr.cms.site</include>
+                    <include>com.ssasr.cms.component</include>
+                    <include>com.ssasr.cms.chrome</include>
                   </includes>
                   <limits>
                     <limit>

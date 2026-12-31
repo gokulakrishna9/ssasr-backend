@@ -191,18 +191,18 @@ Conventions for every task:
     - Website: Logo and Title shown, hidden and falling back, each Extra_Item kind, style and height, phone and tablet, fallback while the backend does not answer
     - _Requirements: 18.5, 18.6_
 
-- [ ] 12. Steering, documents and final checks
-  - [ ] 12.1 Update the steering and the README
+- [x] 12. Steering, documents and final checks
+  - [x] 12.1 Update the steering and the README
     - Backend `project-structure.md`: `web/`, website serving, `SSASR_WEB_DIR`, the image, the policy, layout fields, the two registries and how to add a Component_Type, the two-level menu, the header and footer. README: settings table (`SSASR_WEB_DIR`, `SSASR_VIDEO_MAX_MB`), media kinds, backups
     - _Requirements: 19.1_
-  - [ ] 12.2 Extend the quality gates
+  - [x] 12.2 Extend the quality gates
     - JaCoCo rule extended to `site`, `component` and `chrome`; `mvn verify -Pvuln-check` and `npm audit` with no known vulnerability, or each exception listed with its reason
     - _Requirements: 18.14_
-  - [ ] 12.3 Run everything and report to the owner
+  - [x] 12.3 Run everything and report to the owner
     - `mvn verify`; in `web/`: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm run layout:check` (both left navigation passes), `cms-parity.mjs`, `csp-check.mjs`; the image smoke test
     - Report the results, the steering change that the owner may want in the workspace `workspace-structure` rule (`ssasr-unified` is now a reference copy), and the open content decisions of `open-decisions.md`
     - _Requirements: 18.14_
-  - [ ] 12.4 Point the combined requirements to this spec
+  - [x] 12.4 Point the combined requirements to this spec
     - Add a pointer to this spec in `ssasr/REQUIREMENTS.md` (Part 5 or a new Part 6, as the owner prefers)
     - _Requirements: 19.5_
 
@@ -227,4 +227,12 @@ Conventions for every task:
 - **2026-12-30, task 10 done.** See design "As built (task 10)". `mvn verify` 706 tests (13 new: `DataTablePropertyTest`, `DocumentApiTest`, PDF and `DATA_TABLE` cases in `ComponentApiTest`; one skipped as before), coverage met. `web/`: 976 tests (46 new: the sheet and Word importers against sample files, both import dialogs, the three Word insert modes in the page editor, the `DATA_TABLE` and `PDF` renderers and forms, "Document missing"), type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden. pdf.js, mammoth, read-excel-file and papaparse are in lazy chunks; the entry file loads none of them. Not done: `csp-check.mjs` and a real PDF in a browser. The pages it visits have no PDF section, and the tests replace pdf.js with a fake. The policy allows the worker (`worker-src 'self' blob:`), and Spring serves `.mjs` as `text/javascript`.
 - **2026-12-31, task 11 built; 11.2 open on owner decision D-1.** See design "As built (task 11)". `mvn verify` 716 tests (10 new in `SiteChromeApiTest`; `ComponentConfigPropertyTest` now covers variants; one skipped as before), coverage met. `web/`: 999 tests (23 new in `SiteChrome.test.tsx` and `SiteChromeScreen.test.tsx`), type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden, so the header and footer without published content measure as before. `npm run layout:check:chrome` (the largest header and footer an Editor can publish): no sideways scrolling at any size, and the header is one row of 88 px at 1920 x 1080. It fails only on the footer budget: 484 px against 120, which pushes 46 Compact and 7 Extended pages over their height. A footer with a single short text is already 150 px. The owner chooses how to resolve this (D-1).
 - **2026-12-31, task 11 done (owner chose A for D-1).** The footer takes 6 items; on desktop its row is one line with ellipses; with `--chrome test` the check allows a 200 px footer and adds the footer's growth over 108 px to each page budget. `mvn verify` 716 tests (`SiteChromeApiTest` also refuses 7 footer items), coverage met. `web/`: 1000 tests, type check, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden; `npm run layout:check:chrome` 469 of 469, no sideways scrolling, footer 189 px and header 88 px at 1920 x 1080.
-- **Next:** task 12 (steering, documents and final checks).
+- **2026-12-31, tasks 12.1 to 12.3 done.** Steering `project-structure.md` and the README describe the one image, website serving and the policy, the layout fields, the two-level menu, media kinds, both component registries with how to add a type, and the header and footer; the README has `SSASR_VIDEO_MAX_MB`, the website's commands and "Dependency checks". The JaCoCo rule now covers `site`, `component` and `chrome` too (95.3%, 95.9%, 94.9%). `csp-check.mjs` also opens "Header and footer" and takes `--extra` pages. Results:
+  - `mvn verify -Pvuln-check`: 716 tests (one skipped as before), coverage met. OSV-Scanner could not reach osv.dev from its container, because Norton re-signs HTTPS; run by hand with the Norton root certificate (README, "Dependency checks"), it found no known vulnerability in the 133 runtime packages.
+  - `npm audit`: `npm audit fix` raised `ws` to 8.23.4 (lockfile only). The other 10 findings need major upgrades (Vite 8, Vitest 5, jsdom 31, React Router 7) and are listed with their reasons in the README; only `react-router` reaches visitors, and the links that its open-redirect findings need are refused by the backend.
+  - `web/`: type check, 1000 tests, build; `npm run layout:check` 469 of 469 plus 248 with the panel hidden; `npm run layout:check:chrome` 469 of 469.
+  - On a throwaway seeded backend (MySQL in a container on port 3321, the jar on 8080; removed afterwards): `cms-parity.mjs` 67 of 67; `csp-check.mjs` with the signed-in admin screens and a published header and footer, 75 pages and then 74 (with carousel, video, table and PDF sections added to `/about`), no violations. In Chrome under the policy, pdf.js loaded its worker and drew the test PDF with its text layer, and the video was fetched with a range request.
+  - `scripts/image-smoke.ps1 -ExtraCa <Norton root>`: 12 of 12; the throwaway image, containers and network were removed.
+  - Found: the website shows only its fixed routes, so a page an Editor creates at a new address answers "Page Not Found" there, although the API serves it. Neither spec covers this; it is for the owner.
+  - The requirements' out-of-scope list now names `DATA_TABLE` and `PDF` with `CAROUSEL` and `VIDEO`.
+- **2026-12-31, task 12 done.** `ssasr/REQUIREMENTS.md` points to this spec under Part 5 (new subsection "One image, layout, files, header and footer"), says the backend now serves the website itself (the nginx line of Part 5 is struck through), and lists where this spec changes Parts 1 to 4. The workspace rule `paid_projects/.kiro/steering/workspace-structure.md` names `ssasr-backend` as the active SSASR project, `ssasr-unified` as a reference copy, and `veera_project` as closed (owner, 2026-12-31). All tasks of this spec are done. Open for the owner: pages created at new addresses are not shown by the website (see the task 12.3 note).

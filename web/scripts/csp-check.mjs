@@ -4,7 +4,7 @@
 //
 // Usage (the backend must serve the build: SSASR_WEB_DIR=<path to web/dist>, see the README):
 //   npm run build
-//   node scripts/csp-check.mjs [--base http://localhost:8080]
+//   node scripts/csp-check.mjs [--base http://localhost:8080] [--extra /test-page,/other]
 // With SSASR_CSP_EMAIL and SSASR_CSP_PASSWORD set (an existing account), it also signs in and opens the admin
 // screens and the page editor with TipTap. The values are never printed.
 import fs from "node:fs";
@@ -21,7 +21,9 @@ const EMAIL = process.env.SSASR_CSP_EMAIL;
 const PASSWORD = process.env.SSASR_CSP_PASSWORD;
 
 const inventory = JSON.parse(fs.readFileSync(path.resolve("scripts/layout-inventory.json"), "utf8"));
-const routes = [...Object.keys(inventory), "/no-such-page", "/admin/login"];
+// --extra /a,/b adds pages, for example a test page with PDF, video and table sections (pdf.js runs a worker).
+const EXTRA = (arg("extra", "") ?? "").split(",").map((r) => r.trim()).filter(Boolean);
+const routes = [...Object.keys(inventory), ...EXTRA, "/no-such-page", "/admin/login"];
 
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, reducedMotion: "reduce" });
@@ -82,7 +84,7 @@ if (EMAIL && PASSWORD) {
   if (page.url().includes("/login") || page.url().includes("change-password")) {
     failures.push("admin: could not sign in (wrong account, or the password must be changed first)");
   } else {
-    for (const route of ["/admin", "/admin/media", "/admin/users"]) await visit(route);
+    for (const route of ["/admin", "/admin/media", "/admin/users", "/admin/site-chrome"]) await visit(route);
     // The page editor of the first page in the list, with TipTap and the drag-and-drop list.
     await page.goto(BASE + "/admin", { waitUntil: "load" });
     const edit = page.getByRole("link", { name: /^Edit / }).first();

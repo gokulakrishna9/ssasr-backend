@@ -396,7 +396,7 @@ The terms of the `ssasr-backend` glossary (Backend, Visitor, Editor, Admin, Page
 - Free styling: custom colours, fonts, spacing, CSS or class names.
 - Resizing Sections by dragging their edges, and placing a Section at a free position.
 - Changing the code-driven parts of pages (gallery, researcher directory, forms, today's carousels on fixed pages). Component Sections are new parts that Editors add.
-- Any Component_Type other than `CAROUSEL` and `VIDEO`. A chart, for example, is added later through the Component_Registry.
+- Any Component_Type other than `CAROUSEL`, `VIDEO`, `DATA_TABLE` and `PDF` (the last two come from Requirement 13). A chart, for example, is added later through the Component_Registry.
 - Video processing: no transcoding, no generated posters or thumbnails, no adaptive streaming (HLS or DASH), no subtitles track upload.
 - Old Office formats (`.xls`, `.doc`), PowerPoint, OpenDocument files, and conversion on the server.
 - Editing a PDF, extracting its text, or making it searchable; text recognition in scanned files.

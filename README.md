@@ -4,11 +4,11 @@ Content management backend for the SSASR website. It stores pages, tabs, section
 
 Java 21, Spring Boot 4.2 (WebFlux), Spring Data R2DBC, MySQL 8.4, Flyway.
 
-The spec is in `.kiro/specs/ssasr-backend/` (`requirements.md`, `design.md`, `tasks.md`). The project conventions are in `.kiro/steering/project-structure.md`.
+The specs are in `.kiro/specs/ssasr-backend/` and `.kiro/specs/ssasr-single-image-and-layout/` (`requirements.md`, `design.md`, `tasks.md`). The project conventions are in `.kiro/steering/project-structure.md`; the website's are in `.kiro/steering/web-project-structure.md`.
 
 ## Status
 
-Done: project set-up, the database layer, the rich-text rules, and authentication and user management (login, refresh tokens, roles, lock-out, forced password change, the first ADMIN, audit trail). Images (`/api/v1/admin/media`, public `/api/v1/media/{id}`) and the admin API for pages, tabs and sections (`/api/v1/admin/pages`, `/tabs`, `/sections`) are done. The public page and navigation API (`GET /api/v1/pages?path=`, `GET /api/v1/navigation`) is done too. The seed (see "Seed"), the website's use of the API, the `/admin` screens in `ssasr-unified`, and the one-origin deployment (see "Deploy and first start") are done.
+Both specs are built. `ssasr-backend`: the database, rich text, sign-in and users, images, the admin and public API for pages, tabs and sections, the seed, and the `/admin` screens. `ssasr-single-image-and-layout`: one image that serves the website and the API (see "Deploy and first start"), section layout on a 12-column grid, a two-level menu with former sub-pages as tabs, the collapsible left navigation, component sections (carousel, video, table from Excel or CSV, PDF), Word import, videos and PDF files in the media library (see "Media kinds"), and the editable header and footer (see "Header and footer").
 
 ## Run it locally
 
@@ -37,7 +37,7 @@ The `dev` profile accepts browser requests from the Vite dev server (`http://loc
 
 | Command | What it does |
 |---|---|
-| `mvn verify` | Compile, run all tests (the database tests start MySQL 8.4 with Docker), build `target/ssasr-backend.jar`, write the coverage report to `target/site/jacoco`. Fails when line coverage of the `page`, `auth` or `richtext` package is under 80% |
+| `mvn verify` | Compile, run all tests (the database tests start MySQL 8.4 with Docker), build `target/ssasr-backend.jar`, write the coverage report to `target/site/jacoco`. Fails when line coverage of the `page`, `auth`, `richtext`, `site`, `component` or `chrome` package is under 80% |
 | `mvn verify -Pvuln-check` | The same, plus the dependency vulnerability check: writes the SBOM of the runtime dependencies (`target/classes/META-INF/sbom/application.cdx.json`) and checks it with OSV-Scanner (Docker image `ghcr.io/google/osv-scanner`) against osv.dev. Any known vulnerability fails the build unless `osv-scanner.toml` lists it with a reason. Needs network access. Run it before each release |
 | `mvn spring-boot:run` | Run the application (set the profile and the database variables as above) |
 | `docker compose up --build` | MySQL and the backend in containers |
@@ -46,6 +46,14 @@ If Maven stops on certificate errors (corporate proxy), use the system certifica
 ```
 $env:MAVEN_OPTS = "-Djavax.net.ssl.trustStoreType=Windows-ROOT"
 ```
+The website's checks run in `web/` (Node; behind such a proxy set `$env:NODE_OPTIONS = "--use-system-ca"`):
+| Command | What it does |
+|---|---|
+| `npx tsc --noEmit`, `npm test`, `npm run build` | Type check, unit tests (Vitest), production build into `web/dist` |
+| `npm run layout:check` | Loads every page in Chrome at seven screen sizes and checks the height budgets, the header, the footer, the left navigation (open and hidden) and that nothing scrolls sideways. Needs a build |
+| `npm run layout:check:chrome` | The same with the largest header and footer an Editor can publish, from a stub of `/api/v1/site-chrome` |
+| `node scripts/csp-check.mjs` | Loads every page from a running backend that serves `web/dist` and fails on any Content-Security-Policy violation |
+| `npm audit` | Known vulnerabilities in the website's packages; the accepted ones are listed under "Dependency checks" |
 
 ## Settings (environment variables)
 
@@ -60,6 +68,7 @@ A variable marked "required" has no default: the application does not start with
 | `SSASR_DB_PASSWORD` | Password of that account. | required |
 | `SSASR_JWT_SECRET` | Secret that signs access tokens. At least 32 bytes. `prod` refuses to start with a shorter one or the development default. | `dev`: a development value |
 | `SSASR_IMAGE_DIR` | Directory for uploaded files: images, videos and PDF documents. | `./data/images` (Docker: `/data/images`) |
+| `SSASR_VIDEO_MAX_MB` | Largest video an Editor can upload, in MB. A TLS proxy in front must allow request bodies above it (see "TLS proxy"). | `200` |
 | `SSASR_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API from another origin. Only for development (the Vite servers). Must be empty in `prod`: the backend serves the website and the API on one origin, and `prod` refuses to start otherwise. | empty (`dev`: the two Vite ports) |
 | `SSASR_BOOTSTRAP_ADMIN_EMAIL`, `SSASR_BOOTSTRAP_ADMIN_PASSWORD` | Create the first ADMIN when the user table is empty. See the next section. | empty |
 | `SSASR_SEED` | `true` loads the website's current text (80 pages, 266 sections, 19 images) at start-up. Only what is missing is created; an existing page or image is never changed, so it is safe to leave on. See "Seed". | `false` |
@@ -93,7 +102,44 @@ The access token goes in `Authorization: Bearer ...` and lasts 15 minutes. The r
 - `GET /actuator/health` (with the database state), `/actuator/health/liveness` and `/readiness` are open. `/actuator/metrics` and `/actuator/info` need an ADMIN token.
 - Shutdown is graceful: in-flight requests get up to 30 seconds.
 
-## Backups
+## Media kinds
+
+The media library holds three kinds of file. The backend decides the kind and format from the file's first bytes, never from its name or the browser's content type.
+
+| Kind | Formats | Limit | Upload |
+|---|---|---|---|
+| Image | JPEG, PNG, GIF, WebP | 5 MB | `POST /api/v1/admin/media` (multipart) |
+| Video | MP4, WebM | `SSASR_VIDEO_MAX_MB` (200 MB) | `POST /api/v1/admin/media/files?name=<file name>` (the raw file as the body, streamed to disk; a file over the limit is refused with 413 and nothing is kept) |
+| Document | PDF | 20 MB | the same as videos |
+
+- Every upload starts not cleared for copyright. Only an ADMIN clears it. Visitors never get an uncleared file: a page shows "Video missing" or "Document missing" in its place, and an uncleared image is left out.
+- `GET /api/v1/media/{id}` serves a cleared file and answers `Range` requests (206), so videos can seek and large PDFs load in parts. A PDF is sent as a download (`Content-Disposition: attachment`) with `Content-Security-Policy: default-src 'none'; sandbox`; the page's PDF viewer reads it with pdf.js.
+- Images need alt text, and videos and documents need a title, before a page that uses them can be published.
+- An ADMIN can give a file a key (`PUT /api/v1/admin/media/{id}/key`). Built-in pages find a file by its key through `GET /api/v1/media/key/{key}`: the Home and Gallery pages show the video with the key `lab-tour`.
+- Excel, CSV and Word files are not stored: the admin screens read them in the browser and save only the table or the text.
+
+## Header and footer
+
+Editors change the logo, the title and up to 4 extra items of the header, and the logo, the title and up to 6 extra items of the footer, under "Header and footer" in `/admin`. An extra item is a short text or an image, with an optional link. Changes are a draft until an EDITOR or ADMIN publishes them; publishing needs cleared images with alt text, and a confirmation when a text holds a claim term. Only an ADMIN can delete an item that is published.
+
+The website reads the published version from `GET /api/v1/site-chrome`. Whatever is not published, is hidden, or cannot be loaded shows as the built-in header and footer.
+
+## Dependency checks
+
+`mvn verify -Pvuln-check` checks the backend's runtime dependencies (see "Commands"). Where an antivirus or proxy re-signs HTTPS, OSV-Scanner in its container cannot reach osv.dev ("certificate signed by unknown authority"). Then export that root certificate as PEM (it is public, not a secret), run `mvn verify -Pvuln-check` once to write the SBOM, and run the scan by hand with the certificate:
+```
+docker run --rm -e SSL_CERT_FILE=/ca/ca.pem -v "<path to ca.pem>:/ca/ca.pem:ro" -v "${PWD}:/src:ro" ghcr.io/google/osv-scanner:v2.8.1 scan source --config /src/osv-scanner.toml -L /src/target/classes/META-INF/sbom/application.cdx.json
+```
+
+`npm audit` in `web/` checks the website's packages. The findings below are accepted until the upgrades listed with them are done; each needs a major version and is a task of its own.
+
+| Package | Used for | Why it is accepted for now | Fixed by |
+|---|---|---|---|
+| `vite`, `esbuild`, `vite-node` | Build and the development server | Not part of the built website. The findings concern the development and preview servers, which are run only on a developer's machine and must not be exposed to a network. | Vite 8 |
+| `vitest`, `@vitest/mocker`, `tinypool` | Unit tests | Not part of the built website; run only on a developer's machine, without the Vitest UI server. | Vitest 5 |
+| `jsdom`, `parse5` | The browser stand-in of the unit tests | Not part of the built website; it parses only the test files' own HTML. | jsdom 31 |
+| `react-router`, `react-router-dom` | Page routing in the browser | Shipped to visitors. The open redirects need a backslash, a tab or another space character in a link; the backend refuses such links in rich text, components and the header and footer, and the website's own links are fixed paths. The SSR finding does not apply (the site renders in the browser only). The ReDoS finding concerns very long paths a visitor types in their own browser. | React Router 7 |
+
 
 The database and the media directory belong together: a page can refer to a file, and a file without its database row is lost. The directory holds every uploaded file: images, videos and PDF documents. Back both up at the same time. With Docker, back up the `mysql-data` and `images` volumes; videos make the `images` volume large (up to 200 MB per video).
 
